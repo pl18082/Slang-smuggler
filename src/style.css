@@ -784,3 +784,241 @@ dialog::backdrop {
   font-weight: 800;
   color: var(--text);
 }
+
+/* ===== 80s Neon Sign Splash Screen ===== */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 38%, rgba(255, 46, 147, 0.28) 0%, rgba(16, 4, 40, 0.94) 55%, #070116 100%);
+  color: #fff;
+  opacity: 1;
+  transition: opacity 0.45s ease, visibility 0.45s ease;
+}
+
+.splash.is-done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.splash-grid {
+  position: absolute;
+  inset-inline: -30%;
+  inset-block-end: -12%;
+  block-size: 52%;
+  background-image:
+    linear-gradient(to right, rgba(0, 240, 255, 0.35) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 46, 147, 0.4) 1px, transparent 1px);
+  background-size: 46px 46px;
+  transform: perspective(360px) rotateX(68deg);
+  transform-origin: center top;
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 35%, #000 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 35%, #000 100%);
+  animation: synthGridScroll 2.2s linear infinite;
+}
+
+@keyframes synthGridScroll {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 0 46px;
+  }
+}
+
+.splash-scanlines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.03) 0px,
+    rgba(255, 255, 255, 0.03) 2px,
+    transparent 2px,
+    transparent 5px
+  );
+}
+
+.splash-content {
+  position: relative;
+  z-index: 1;
+  inline-size: min(90vw, 440px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  padding: 20px;
+}
+
+.neon-sign {
+  inline-size: 100%;
+  text-align: center;
+  padding: 26px 20px 20px;
+  border-radius: 24px;
+  border: 4px solid #00f0ff;
+  background: rgba(12, 2, 34, 0.72);
+  box-shadow:
+    0 0 12px #00f0ff,
+    0 0 28px rgba(0, 240, 255, 0.55),
+    inset 0 0 18px rgba(0, 240, 255, 0.25),
+    0 0 55px rgba(255, 46, 147, 0.35);
+  transform: rotate(-1.5deg);
+  animation: neonBorderPulse 2.8s ease-in-out infinite;
+}
+
+.neon-line-1 {
+  font-family: 'Arial Black', Impact, 'Trebuchet MS', sans-serif;
+  font-size: clamp(2.8rem, 11vw, 4.1rem);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  color: #fff0f8;
+  text-shadow:
+    0 0 6px #fff,
+    0 0 14px #ff2e93,
+    0 0 28px #ff2e93,
+    0 0 56px #ff2e93;
+  animation: neonFlickerPink 2.6s infinite;
+}
+
+.neon-line-2 {
+  font-family: 'Arial Black', Impact, 'Trebuchet MS', sans-serif;
+  font-size: clamp(2rem, 8.2vw, 3rem);
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  line-height: 1.08;
+  margin-block-start: 4px;
+  color: #e8fcff;
+  text-shadow:
+    0 0 6px #fff,
+    0 0 14px #00f0ff,
+    0 0 28px #00f0ff,
+    0 0 52px #0099ff;
+  animation: neonFlickerCyan 3.1s infinite;
+}
+
+.neon-tagline {
+  margin-block-start: 14px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  color: #fff6a6;
+  text-shadow:
+    0 0 6px #ffe600,
+    0 0 16px rgba(255, 230, 0, 0.75);
+}
+
+@keyframes neonBorderPulse {
+  0%, 100% {
+    box-shadow:
+      0 0 12px #00f0ff,
+      0 0 28px rgba(0, 240, 255, 0.55),
+      inset 0 0 18px rgba(0, 240, 255, 0.25),
+      0 0 55px rgba(255, 46, 147, 0.35);
+  }
+  50% {
+    box-shadow:
+      0 0 18px #ff2e93,
+      0 0 38px rgba(255, 46, 147, 0.65),
+      inset 0 0 22px rgba(255, 46, 147, 0.25),
+      0 0 65px rgba(0, 240, 255, 0.4);
+  }
+}
+
+@keyframes neonFlickerPink {
+  0%, 17%, 19%, 21%, 54%, 56%, 100% {
+    opacity: 1;
+  }
+  18%, 20%, 55% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes neonFlickerCyan {
+  0%, 38%, 40%, 72%, 75%, 100% {
+    opacity: 1;
+  }
+  39%, 73% {
+    opacity: 0.62;
+  }
+}
+
+.splash-loader {
+  inline-size: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.splash-bar-track {
+  inline-size: 100%;
+  block-size: 18px;
+  border-radius: 999px;
+  border: 2.5px solid #ff2e93;
+  background: rgba(12, 2, 34, 0.85);
+  padding: 2px;
+  box-shadow:
+    0 0 12px rgba(255, 46, 147, 0.65),
+    inset 0 0 8px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+}
+
+.splash-bar-fill {
+  inline-size: 0%;
+  block-size: 100%;
+  border-radius: 999px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(12, 2, 34, 0.32) 0px,
+      rgba(12, 2, 34, 0.32) 4px,
+      transparent 4px,
+      transparent 16px
+    ),
+    linear-gradient(90deg, #ff2e93 0%, #ffe600 50%, #00f0ff 100%);
+  box-shadow: 0 0 14px rgba(0, 240, 255, 0.85);
+  transition: inline-size 0.14s linear;
+}
+
+.splash-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #a5f3fc;
+  text-shadow: 0 0 8px rgba(0, 240, 255, 0.65);
+}
+
+.splash-skip {
+  appearance: none;
+  background: transparent;
+  border: 2px solid rgba(255, 230, 0, 0.65);
+  color: #fff6a6;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  cursor: pointer;
+  text-shadow: 0 0 8px rgba(255, 230, 0, 0.7);
+  box-shadow: 0 0 10px rgba(255, 230, 0, 0.3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-grid,
+  .neon-sign,
+  .neon-line-1,
+  .neon-line-2 {
+    animation: none;
+  }
+}

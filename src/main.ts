@@ -1045,3 +1045,59 @@ window.addEventListener('appinstalled', () => {
 
 // Start real-time global player counter across all rooms
 startGlobalPresence(myId, updateLiveCountUI);
+
+// 80s Neon Sign Splash Screen loader
+(() => {
+  const splash = document.getElementById('splash-screen');
+  const barFill = document.getElementById('splash-bar-fill');
+  const statusEl = document.getElementById('splash-status');
+  const pctEl = document.getElementById('splash-pct');
+  const skipBtn = document.getElementById('splash-skip');
+  if (!splash || !barFill || !statusEl || !pctEl) return;
+
+  const stages: Array<{ at: number; label: string }> = [
+    { at: 0, label: 'WARMING UP NEON TUBES...' },
+    { at: 24, label: 'CHARGING RIZZ CAPACITOR...' },
+    { at: 52, label: 'CALIBRATING VIBE CHECK...' },
+    { at: 78, label: 'LOADING SECRET SLANG...' },
+    { at: 96, label: 'READY TO SMUGGLE!' },
+  ];
+
+  const checkpoints = [12, 27, 41, 58, 72, 86, 89, 100];
+  let stepIdx = 0;
+  let dismissed = false;
+  let timer: number | null = null;
+
+  const dismiss = () => {
+    if (dismissed) return;
+    dismissed = true;
+    if (timer !== null) window.clearTimeout(timer);
+    splash.classList.add('is-done');
+    window.setTimeout(() => splash.remove(), 500);
+  };
+
+  skipBtn?.addEventListener('click', dismiss);
+
+  const advance = () => {
+    if (dismissed) return;
+    const pct = checkpoints[stepIdx] ?? 100;
+    barFill.style.inlineSize = `${pct}%`;
+    pctEl.textContent = `${pct}%`;
+    for (let i = stages.length - 1; i >= 0; i--) {
+      if (pct >= stages[i].at) {
+        statusEl.textContent = stages[i].label;
+        break;
+      }
+    }
+    stepIdx += 1;
+    if (pct >= 100) {
+      timer = window.setTimeout(dismiss, 420);
+      return;
+    }
+    // Slight dramatic pause right before 100%
+    const delay = pct === 86 ? 520 : pct === 89 ? 360 : 290;
+    timer = window.setTimeout(advance, delay);
+  };
+
+  timer = window.setTimeout(advance, 180);
+})();

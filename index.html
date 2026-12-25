@@ -17,6 +17,28 @@
     />
   </head>
   <body>
+    <div id="splash-screen" class="splash" role="status" aria-live="polite" aria-label="Loading Slang Smuggler">
+      <div class="splash-grid" aria-hidden="true"></div>
+      <div class="splash-scanlines" aria-hidden="true"></div>
+      <div class="splash-content">
+        <div class="neon-sign">
+          <div class="neon-line-1">SLANG</div>
+          <div class="neon-line-2">SMUGGLER</div>
+          <div class="neon-tagline">★ STEALTH PARTY GAME ★</div>
+        </div>
+        <div class="splash-loader">
+          <div class="splash-bar-track" aria-hidden="true">
+            <div class="splash-bar-fill" id="splash-bar-fill"></div>
+          </div>
+          <div class="splash-status-row">
+            <span id="splash-status">WARMING UP NEON TUBES...</span>
+            <span id="splash-pct">0%</span>
+          </div>
+        </div>
+        <button type="button" class="splash-skip" id="splash-skip">SKIP ▸</button>
+      </div>
+    </div>
+
     <div id="app"></div>
 
     <dialog id="rules-dialog" closedby="any" aria-labelledby="rules-title">
