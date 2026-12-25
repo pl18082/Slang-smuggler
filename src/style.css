@@ -762,3 +762,25 @@ dialog::backdrop {
   padding: 10px 12px;
   font-size: 0.9rem;
 }
+
+/* Global footer counter */
+.app-footer {
+  margin-block-start: auto;
+  padding-block-start: 6px;
+  display: flex;
+  justify-content: center;
+}
+
+.live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 2.5px solid var(--border);
+  box-shadow: 2px 2px 0 var(--border);
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--text);
+}

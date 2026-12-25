@@ -25,6 +25,7 @@ import type {
   SlangPackFilter,
 } from './types';
 import { connectToRoom, type RoomConnection } from './utils/network';
+import { startGlobalPresence } from './utils/presence';
 import {
   isMuted,
   playAlertSound,
@@ -62,6 +63,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 let deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
+let livePlayerCount = 1;
 const debugLogs: string[] = [];
 const peerToPlayer = new Map<string, string>();
 
@@ -778,9 +780,28 @@ function renderReveal(state: GameState): string {
   `;
 }
 
+function renderFooter(): string {
+  return `
+    <footer class="app-footer" aria-live="polite">
+      <span class="live-pill">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="live-player-count">${livePlayerCount}</span> ${livePlayerCount === 1 ? 'player' : 'players'} online across all games
+      </span>
+    </footer>
+  `;
+}
+
+function updateLiveCountUI(count: number): void {
+  livePlayerCount = count;
+  const footer = document.querySelector('.app-footer .live-pill');
+  if (footer) {
+    footer.innerHTML = `<span class="dot" aria-hidden="true"></span><span id="live-player-count">${count}</span> ${count === 1 ? 'player' : 'players'} online across all games`;
+  }
+}
+
 function render(): void {
   if (!connection) {
-    appEl.innerHTML = renderHome();
+    appEl.innerHTML = renderHome() + renderFooter();
     return;
   }
 
@@ -835,12 +856,13 @@ function render(): void {
       `
           : ''
       }
+      ${renderFooter()}
     `;
     return;
   }
 
   if (gameState.phase === 'lobby') {
-    appEl.innerHTML = renderLobby(gameState);
+    appEl.innerHTML = renderLobby(gameState) + renderFooter();
     const qrCanvas = document.getElementById('room-qr') as HTMLCanvasElement | null;
     if (qrCanvas && lastRenderedQrRoom !== gameState.roomCode) {
       lastRenderedQrRoom = gameState.roomCode;
@@ -855,9 +877,9 @@ function render(): void {
       });
     }
   } else if (gameState.phase === 'playing') {
-    appEl.innerHTML = renderPlaying(gameState);
+    appEl.innerHTML = renderPlaying(gameState) + renderFooter();
   } else {
-    appEl.innerHTML = renderReveal(gameState);
+    appEl.innerHTML = renderReveal(gameState) + renderFooter();
   }
 }
 
@@ -1020,3 +1042,6 @@ window.addEventListener('appinstalled', () => {
   deferredInstallPrompt = null;
   render();
 });
+
+// Start real-time global player counter across all rooms
+startGlobalPresence(myId, updateLiveCountUI);
