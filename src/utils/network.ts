@@ -26,7 +26,20 @@ export function connectToRoom(
   callbacks: RoomCallbacks,
 ): RoomConnection {
   const normalized = roomCode.trim().toUpperCase();
-  const room: Room = joinRoom({ appId: APP_ID }, `room-${normalized}`);
+  const room: Room = joinRoom(
+    {
+      appId: APP_ID,
+      rtcConfig: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun2.l.google.com:19302' },
+          { urls: 'stun:stun.cloudflare.com:3478' },
+        ],
+      },
+    },
+    `room-${normalized}`,
+  );
 
   const [sendClientMsg, onClientMsg] = room.makeAction<string>('client_msg');
   const [sendHostMsg, onHostMsg] = room.makeAction<string>('host_msg');

@@ -54,6 +54,7 @@ let errorMsg: string | null = null;
 let hideCards = false;
 let lastRenderedQrRoom: string | null = null;
 let lastAlertId: string | null = null;
+let joinRetryTimer: number | null = null;
 const peerToPlayer = new Map<string, string>();
 
 const appEl = document.getElementById('app')!;
@@ -302,15 +303,30 @@ function joinExistingRoom(roomCode: string, name: string): void {
     },
   });
 
-  // Send join immediately in case peers are already connected
-  window.setTimeout(() => {
-    connection?.sendToHost({ type: 'join', playerId: myId, name: myName });
-  }, 400);
+  // Keep retrying join every 1.5s until host state arrives
+  if (joinRetryTimer !== null) window.clearInterval(joinRetryTimer);
+  const sendJoin = () => {
+    if (!connection || connection.isHost || gameState) {
+      if (joinRetryTimer !== null) {
+        window.clearInterval(joinRetryTimer);
+        joinRetryTimer = null;
+      }
+      return;
+    }
+    connection.sendToHost({ type: 'join', playerId: myId, name: myName });
+    render();
+  };
+  window.setTimeout(sendJoin, 400);
+  joinRetryTimer = window.setInterval(sendJoin, 1500);
 
   render();
 }
 
 function leaveRoom(): void {
+  if (joinRetryTimer !== null) {
+    window.clearInterval(joinRetryTimer);
+    joinRetryTimer = null;
+  }
   connection?.leave();
   connection = null;
   gameState = null;
@@ -733,11 +749,22 @@ function render(): void {
   }
 
   if (!gameState) {
+    const peerCount = connection.getPeerCount();
     appEl.innerHTML = `
       ${renderTopBar()}
       <section class="panel">
         <h2 class="panel-title">Connecting to room ${escapeHtml(connection.roomCode)}…</h2>
-        <p class="muted">Establishing peer-to-peer connection. Hang tight!</p>
+        <p class="muted">
+          ${
+            peerCount > 0
+              ? `Found ${peerCount} peer(s) in room — waiting for host state…`
+              : 'Establishing peer-to-peer connection. Hang tight!'
+          }
+        </p>
+        <p class="muted" style="font-size: 0.82rem;">
+          Tip: Make sure the host’s screen is open and neither phone is on a VPN or restrictive Wi-Fi.
+        </p>
+        <button type="button" class="btn btn-primary" id="btn-retry-join">Retry Connection</button>
       </section>
     `;
     return;
@@ -784,6 +811,10 @@ appEl.addEventListener('click', (event) => {
   }
   if (btn.id === 'btn-leave') {
     leaveRoom();
+    return;
+  }
+  if (btn.id === 'btn-retry-join' && connection) {
+    joinExistingRoom(connection.roomCode, myName);
     return;
   }
   if (btn.id === 'btn-host') {
@@ -885,3 +916,13 @@ appEl.addEventListener('change', (event) => {
 });
 
 render();
+
+// Re-sync when mobile browser wakes from sleep or switches back to tab
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !connection || connection.isHost) return;
+  if (gameState) {
+    connection.sendToHost({ type: 'sync_request', playerId: myId });
+  } else {
+    connection.sendToHost({ type: 'join', playerId: myId, name: myName });
+  }
+});
