@@ -383,13 +383,13 @@ function renderHome(): string {
       </div>
 
       <div class="grid-2">
-        <div class="panel" style="padding: 14px; background: var(--bg);">
+        <div class="panel" style="padding: 14px; background: #fff;">
           <h3 class="panel-title">Start a New Room</h3>
           <p class="muted">Get a 4-letter code and QR code for your group.</p>
           <button type="button" class="btn btn-primary btn-block" id="btn-host">Host Room</button>
         </div>
 
-        <div class="panel" style="padding: 14px; background: var(--bg);">
+        <div class="panel" style="padding: 14px; background: #fff;">
           <h3 class="panel-title">Join a Room</h3>
           <div class="field">
             <label for="input-room">Room Code</label>
@@ -451,7 +451,7 @@ function renderLobby(state: GameState): string {
         </div>
       </div>
 
-      <div class="panel" style="padding: 14px; background: var(--bg);">
+      <div class="panel" style="padding: 14px; background: #fff;">
         <h3 class="panel-title">Game Settings</h3>
         <div class="grid-2">
           <div class="field">
