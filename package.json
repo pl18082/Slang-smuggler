@@ -10,8 +10,8 @@
     "preview": "vite preview --host"
   },
   "dependencies": {
-    "qrcode": "^1.5.4",
-    "trystero": "^0.21.1"
+    "mqtt": "^5.13.0",
+    "qrcode": "^1.5.4"
   },
   "devDependencies": {
     "@types/qrcode": "^1.5.5",

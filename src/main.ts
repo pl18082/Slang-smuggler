@@ -800,7 +800,7 @@ function render(): void {
           ${
             peerCount > 0
               ? `Found ${peerCount} peer(s) in room — waiting for host state…`
-              : `Establishing peer-to-peer connection (${elapsedSec}s)…`
+              : `Connecting to host (${elapsedSec}s)…`
           }
         </p>
         <p class="muted" style="font-size: 0.82rem;">
