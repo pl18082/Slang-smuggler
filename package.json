@@ -1,0 +1,21 @@
+{
+  "name": "slang-smuggler",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Multiplayer Gen Z slang stealth party game with serverless WebRTC rooms",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc && vite build",
+    "preview": "vite preview --host"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "trystero": "^0.21.1"
+  },
+  "devDependencies": {
+    "@types/qrcode": "^1.5.5",
+    "typescript": "^5.6.0",
+    "vite": "^5.4.0"
+  }
+}

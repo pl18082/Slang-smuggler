@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1020" />
+    <title>Slang Smuggler — Stealth Party Game</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1020'/%3E%3Crect x='12' y='10' width='40' height='44' rx='8' fill='%2310b981' opacity='0.18' stroke='%2310b981' stroke-width='3.5'/%3E%3Ctext x='32' y='40' text-anchor='middle' font-family='system-ui' font-weight='900' font-size='22' fill='%23f8fafc'%3ES%2B%3C/text%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <dialog id="rules-dialog" closedby="any" aria-labelledby="rules-title">
+      <div class="dialog-inner">
+        <div class="dialog-header">
+          <h1 id="rules-title">How to Play Slang Smuggler</h1>
+          <form method="dialog">
+            <button type="submit" class="icon-btn" value="close" aria-label="Close rules">✕</button>
+          </form>
+        </div>
+        <div class="dialog-body">
+          <p>
+            Every player is dealt a secret hand of <strong>Gen Z slang</strong>. Your mission: slip your words into a normal conversation <strong>without anyone noticing</strong>!
+          </p>
+          <ol class="rules-list">
+            <li>
+              <strong>Blend In:</strong> Chat naturally (in person or on a call). Use the optional topic prompt if you need an icebreaker.
+            </li>
+            <li>
+              <strong>Smuggle Your Slang:</strong> When you drop one of your secret terms and nobody catches you, tap <strong>Smuggled</strong> on that card to bank its points.
+            </li>
+            <li>
+              <strong>Call Out Suspects:</strong> Think someone just forced a secret slang word? Tap <strong>Call Out</strong> and pick them! If they confess (or get busted), that card scores <strong>0 pts</strong>.
+            </li>
+            <li>
+              <strong>Reveal &amp; Score:</strong> When the host ends the round (or the timer runs out), everyone’s secret cards are revealed.
+            </li>
+          </ol>
+          <p class="rules-note">
+            Points scale by sneakiness: <strong>1 pt</strong> (Subtle), <strong>2 pts</strong> (Spicy), and <strong>3 pts</strong> (Brainrot). Use the <strong>Hide Cards</strong> toggle if someone is sitting next to you!
+          </p>
+        </div>
+        <form method="dialog" class="dialog-actions">
+          <button type="submit" class="btn btn-primary" value="ok" autofocus>Got it</button>
+        </form>
+      </div>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

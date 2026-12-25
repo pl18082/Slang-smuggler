@@ -1,0 +1,887 @@
+import QRCode from 'qrcode';
+import { SLANG_BY_ID } from './data/slang';
+import {
+  calculateHandPoints,
+  clearCallOut,
+  createInitialGameState,
+  endRoundToReveal,
+  generateRoomCode,
+  markPlayerConnected,
+  rerollTopic,
+  resetToLobby,
+  resolveCallOut,
+  setCardStatus,
+  startRound,
+  triggerCallOut,
+  updateSettings,
+  upsertPlayer,
+} from './game/engine';
+import './style.css';
+import type {
+  CardStatus,
+  ClientMessage,
+  GameState,
+  Player,
+  SlangPackFilter,
+} from './types';
+import { connectToRoom, type RoomConnection } from './utils/network';
+import {
+  isMuted,
+  playAlertSound,
+  playChime,
+  playRevealSound,
+  playSmuggleSound,
+  setMuted,
+} from './utils/sound';
+
+const PLAYER_ID_KEY = 'slang_smuggler_player_id';
+const PLAYER_NAME_KEY = 'slang_smuggler_player_name';
+
+function getOrCreatePlayerId(): string {
+  let id = localStorage.getItem(PLAYER_ID_KEY);
+  if (!id) {
+    id = crypto.randomUUID?.() ?? `p-${Math.random().toString(36).slice(2, 10)}`;
+    localStorage.setItem(PLAYER_ID_KEY, id);
+  }
+  return id;
+}
+
+const myId = getOrCreatePlayerId();
+let myName = localStorage.getItem(PLAYER_NAME_KEY) ?? '';
+let connection: RoomConnection | null = null;
+let gameState: GameState | null = null;
+let errorMsg: string | null = null;
+let hideCards = false;
+let lastRenderedQrRoom: string | null = null;
+let lastAlertId: string | null = null;
+const peerToPlayer = new Map<string, string>();
+
+const appEl = document.getElementById('app')!;
+const rulesDialog = document.getElementById('rules-dialog') as HTMLDialogElement;
+
+// Light-dismiss fallback for browsers without <dialog closedby> (per Modern Web Guidance)
+if (!('closedBy' in HTMLDialogElement.prototype)) {
+  rulesDialog.addEventListener('click', (event) => {
+    if (event.target !== rulesDialog) return;
+    const rect = rulesDialog.getBoundingClientRect();
+    const isDialogContent =
+      rect.top <= event.clientY &&
+      event.clientY <= rect.top + rect.height &&
+      rect.left <= event.clientX &&
+      event.clientX <= rect.left + rect.width;
+    if (isDialogContent) return;
+    rulesDialog.close();
+  });
+}
+
+// Copy button logic (per Modern Web Guidance copy-button)
+const copyTimers = new WeakMap<HTMLElement, number>();
+let lastCopyMessage = '';
+
+async function handleCopy(button: HTMLElement, target: HTMLElement): Promise<void> {
+  const text =
+    target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement
+      ? target.value
+      : (target.textContent ?? '').trim();
+  if (!text) return;
+
+  try {
+    await navigator.clipboard.writeText(text);
+    reportCopy(button, true);
+  } catch {
+    reportCopy(button, false);
+  }
+}
+
+function reportCopy(button: HTMLElement, ok: boolean): void {
+  const tip = button.nextElementSibling as HTMLElement | null;
+  if (!tip) return;
+  clearTimeout(copyTimers.get(button));
+  button.removeAttribute('data-copied');
+  button.removeAttribute('data-failed');
+  let message = ok ? 'Copied!' : 'Copy failed';
+  if (message === lastCopyMessage) message += '\u00A0';
+  lastCopyMessage = message;
+  tip.textContent = '';
+  void button.offsetWidth;
+  button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+  requestAnimationFrame(() => {
+    tip.textContent = message;
+  });
+  copyTimers.set(
+    button,
+    window.setTimeout(() => {
+      button.removeAttribute('data-copied');
+      button.removeAttribute('data-failed');
+      tip.textContent = '';
+    }, 2000),
+  );
+}
+
+if ('CommandEvent' in window) {
+  document.addEventListener(
+    'command',
+    (event: Event) => {
+      const cmdEvent = event as Event & {
+        command?: string;
+        source?: HTMLElement;
+        target?: HTMLElement;
+      };
+      if (cmdEvent.command?.startsWith('--copy') && cmdEvent.source && cmdEvent.target) {
+        void handleCopy(cmdEvent.source, cmdEvent.target);
+      }
+    },
+    true,
+  );
+} else {
+  document.addEventListener('click', (event) => {
+    if (event.defaultPrevented) return;
+    const target = event.target as HTMLElement | null;
+    const button = target?.closest('button[command^="--copy"]') as HTMLElement | null;
+    if (!button) return;
+    const targetId = button.getAttribute('commandfor');
+    const copyTarget = targetId ? document.getElementById(targetId) : null;
+    if (copyTarget) void handleCopy(button, copyTarget);
+  });
+}
+
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getRoomShareUrl(roomCode: string): string {
+  const url = new URL(window.location.href);
+  url.searchParams.set('room', roomCode);
+  return url.toString();
+}
+
+function broadcastIfHost(): void {
+  if (!connection?.isHost || !gameState) return;
+  connection.broadcastState({ type: 'state', state: gameState });
+}
+
+function applyHostMutation(mutator: (s: GameState) => GameState): void {
+  if (!connection?.isHost || !gameState) return;
+  gameState = mutator(gameState);
+  broadcastIfHost();
+  render();
+}
+
+function sendClientAction(msg: ClientMessage): void {
+  if (!connection) return;
+  if (connection.isHost && gameState) {
+    handleClientMessage(msg, 'host-local');
+  } else {
+    connection.sendToHost(msg);
+  }
+}
+
+function handleClientMessage(msg: ClientMessage, peerId: string): void {
+  if (!connection?.isHost || !gameState) return;
+
+  switch (msg.type) {
+    case 'join': {
+      peerToPlayer.set(peerId, msg.playerId);
+      const isNew = !gameState.players[msg.playerId];
+      gameState = upsertPlayer(gameState, msg.playerId, msg.name);
+      if (isNew) playChime();
+      broadcastIfHost();
+      render();
+      break;
+    }
+    case 'sync_request': {
+      peerToPlayer.set(peerId, msg.playerId);
+      connection.sendToPeer({ type: 'state', state: gameState }, peerId);
+      break;
+    }
+    case 'set_card_status': {
+      gameState = setCardStatus(gameState, msg.playerId, msg.cardId, msg.status);
+      broadcastIfHost();
+      render();
+      break;
+    }
+    case 'call_out': {
+      gameState = triggerCallOut(gameState, msg.playerId, msg.targetId);
+      playAlertSound();
+      broadcastIfHost();
+      render();
+      break;
+    }
+    case 'resolve_callout': {
+      gameState = resolveCallOut(gameState, msg.callOutId, msg.outcome);
+      broadcastIfHost();
+      render();
+      window.setTimeout(() => {
+        if (gameState?.activeCallOut?.id === msg.callOutId) {
+          applyHostMutation((s) => clearCallOut(s));
+        }
+      }, 2800);
+      break;
+    }
+  }
+}
+
+function startHosting(name: string): void {
+  myName = name.trim().slice(0, 20) || 'Host';
+  localStorage.setItem(PLAYER_NAME_KEY, myName);
+  errorMsg = null;
+
+  const code = generateRoomCode();
+  const url = new URL(window.location.href);
+  url.searchParams.set('room', code);
+  window.history.replaceState({}, '', url.toString());
+
+  connection?.leave();
+  gameState = createInitialGameState(code, myId, myName);
+
+  connection = connectToRoom(code, true, {
+    onClientMessage: handleClientMessage,
+    onPeerJoin: (peerId) => {
+      if (gameState) {
+        connection?.sendToPeer({ type: 'state', state: gameState }, peerId);
+      }
+    },
+    onPeerLeave: (peerId) => {
+      const playerId = peerToPlayer.get(peerId);
+      if (playerId && gameState) {
+        gameState = markPlayerConnected(gameState, playerId, false);
+        broadcastIfHost();
+        render();
+      }
+    },
+  });
+
+  playChime();
+  render();
+}
+
+function joinExistingRoom(roomCode: string, name: string): void {
+  const cleanCode = roomCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (cleanCode.length < 4) {
+    errorMsg = 'Please enter a valid 4-character room code.';
+    render();
+    return;
+  }
+
+  myName = name.trim().slice(0, 20) || 'Player';
+  localStorage.setItem(PLAYER_NAME_KEY, myName);
+  errorMsg = null;
+
+  const url = new URL(window.location.href);
+  url.searchParams.set('room', cleanCode);
+  window.history.replaceState({}, '', url.toString());
+
+  connection?.leave();
+  gameState = null;
+
+  connection = connectToRoom(cleanCode, false, {
+    onHostMessage: (msg) => {
+      if (msg.type === 'state') {
+        const prevPhase = gameState?.phase;
+        gameState = msg.state;
+        if (gameState.activeCallOut && gameState.activeCallOut.id !== lastAlertId) {
+          lastAlertId = gameState.activeCallOut.id;
+          if (!gameState.activeCallOut.resolved) playAlertSound();
+        }
+        if (prevPhase !== 'reveal' && gameState.phase === 'reveal') {
+          playRevealSound();
+        }
+        render();
+      } else if (msg.type === 'kick') {
+        errorMsg = msg.reason;
+        leaveRoom();
+      }
+    },
+    onPeerJoin: () => {
+      connection?.sendToHost({ type: 'join', playerId: myId, name: myName });
+    },
+  });
+
+  // Send join immediately in case peers are already connected
+  window.setTimeout(() => {
+    connection?.sendToHost({ type: 'join', playerId: myId, name: myName });
+  }, 400);
+
+  render();
+}
+
+function leaveRoom(): void {
+  connection?.leave();
+  connection = null;
+  gameState = null;
+  lastRenderedQrRoom = null;
+  hideCards = false;
+  const url = new URL(window.location.href);
+  url.searchParams.delete('room');
+  window.history.replaceState({}, '', url.toString());
+  render();
+}
+
+function formatRemaining(endsAt: number): { text: string; low: boolean } {
+  const diffSec = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+  const mins = Math.floor(diffSec / 60);
+  const secs = diffSec % 60;
+  return {
+    text: `${mins}:${secs.toString().padStart(2, '0')}`,
+    low: diffSec <= 30,
+  };
+}
+
+// Tick timer every second when round is timed
+window.setInterval(() => {
+  if (!gameState || gameState.phase !== 'playing' || !gameState.roundEndsAt) return;
+  const timerEl = document.getElementById('round-timer');
+  if (timerEl) {
+    const { text, low } = formatRemaining(gameState.roundEndsAt);
+    timerEl.textContent = text;
+    timerEl.classList.toggle('low', low);
+    if (text === '0:00' && connection?.isHost) {
+      playRevealSound();
+    }
+  }
+}, 1000);
+
+function renderTopBar(): string {
+  return `
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">S+</div>
+        <div>
+          <h1 class="brand-title">Slang Smuggler</h1>
+          <p class="brand-sub">Slip Gen Z slang into chat unnoticed</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="icon-btn" id="btn-mute" aria-label="${isMuted() ? 'Unmute sounds' : 'Mute sounds'}" title="${isMuted() ? 'Unmute' : 'Mute'}">
+          ${isMuted() ? '🔇' : '🔊'}
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-rules">Rules</button>
+        ${connection ? `<button type="button" class="btn btn-danger btn-sm" id="btn-leave">Leave</button>` : ''}
+      </div>
+    </header>
+  `;
+}
+
+function renderHome(): string {
+  const urlRoom = new URLSearchParams(window.location.search).get('room') ?? '';
+  return `
+    ${renderTopBar()}
+    ${errorMsg ? `<div class="error-banner" role="alert">${escapeHtml(errorMsg)}</div>` : ''}
+    <section class="panel">
+      <h2 class="panel-title">Join or Host a Room</h2>
+      <p class="muted">
+        Play with friends in person or on a call. Everyone joins on their own phone and gets secret Gen Z slang to smuggle into the conversation.
+      </p>
+      <div class="field">
+        <label for="input-name">Your Name</label>
+        <input id="input-name" class="input" type="text" maxlength="20" placeholder="e.g. Alex" value="${escapeHtml(myName)}" autocomplete="nickname" />
+      </div>
+
+      <div class="grid-2">
+        <div class="panel" style="padding: 14px; background: var(--bg);">
+          <h3 class="panel-title">Start a New Room</h3>
+          <p class="muted">Get a 4-letter code and QR code for your group.</p>
+          <button type="button" class="btn btn-primary btn-block" id="btn-host">Host Room</button>
+        </div>
+
+        <div class="panel" style="padding: 14px; background: var(--bg);">
+          <h3 class="panel-title">Join a Room</h3>
+          <div class="field">
+            <label for="input-room">Room Code</label>
+            <input id="input-room" class="input" type="text" maxlength="6" placeholder="e.g. XK7P" value="${escapeHtml(urlRoom.toUpperCase())}" style="text-transform: uppercase; letter-spacing: 0.12em; font-weight: 800;" />
+          </div>
+          <button type="button" class="btn btn-accent btn-block" id="btn-join">Join Room</button>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function renderLobby(state: GameState): string {
+  const players = Object.values(state.players);
+  const isHost = connection?.isHost ?? false;
+  const shareUrl = getRoomShareUrl(state.roomCode);
+
+  return `
+    ${renderTopBar()}
+    <section class="panel">
+      <div class="room-share">
+        <div class="qr-box">
+          <canvas id="room-qr" aria-label="QR code to join room ${escapeHtml(state.roomCode)}"></canvas>
+        </div>
+        <div class="room-meta">
+          <div>
+            <div class="muted" style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em;">Room Code</div>
+            <div class="room-code-display">${escapeHtml(state.roomCode)}</div>
+          </div>
+          <div class="copy-row">
+            <span id="room-link-value" class="sr-value">${escapeHtml(shareUrl)}</span>
+            <span class="copy">
+              <button type="button" class="copy-button" command="--copy" commandfor="room-link-value" aria-label="Copy room invite link">
+                Copy Invite Link
+              </button>
+              <span class="tip" role="status"></span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="panel-header" style="margin-bottom: 8px;">
+          <h2 class="panel-title">Players (${players.length})</h2>
+        </div>
+        <div class="player-list">
+          ${players
+            .map(
+              (p) => `
+            <span class="player-chip">
+              <span class="dot ${p.connected ? '' : 'offline'}"></span>
+              ${escapeHtml(p.name)}
+              ${p.isHost ? '<span class="badge badge-host">Host</span>' : ''}
+              ${p.id === myId ? '<span class="badge">You</span>' : ''}
+            </span>
+          `,
+            )
+            .join('')}
+        </div>
+      </div>
+
+      <div class="panel" style="padding: 14px; background: var(--bg);">
+        <h3 class="panel-title">Game Settings</h3>
+        <div class="grid-2">
+          <div class="field">
+            <label for="set-cards">Slang Cards per Player</label>
+            <select id="set-cards" class="select" ${isHost ? '' : 'disabled'}>
+              ${[3, 4, 5]
+                .map(
+                  (n) =>
+                    `<option value="${n}" ${state.settings.cardsPerPlayer === n ? 'selected' : ''}>${n} cards</option>`,
+                )
+                .join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="set-timer">Round Timer</label>
+            <select id="set-timer" class="select" ${isHost ? '' : 'disabled'}>
+              <option value="0" ${state.settings.roundMinutes === 0 ? 'selected' : ''}>Untimed (Chill)</option>
+              <option value="5" ${state.settings.roundMinutes === 5 ? 'selected' : ''}>5 minutes</option>
+              <option value="10" ${state.settings.roundMinutes === 10 ? 'selected' : ''}>10 minutes</option>
+              <option value="15" ${state.settings.roundMinutes === 15 ? 'selected' : ''}>15 minutes</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="set-pack">Slang Intensity</label>
+            <select id="set-pack" class="select" ${isHost ? '' : 'disabled'}>
+              <option value="all" ${state.settings.packFilter === 'all' ? 'selected' : ''}>All Slang (Subtle to Brainrot)</option>
+              <option value="subtle_spicy" ${state.settings.packFilter === 'subtle_spicy' ? 'selected' : ''}>Subtle &amp; Spicy Only</option>
+              <option value="spicy_brainrot" ${state.settings.packFilter === 'spicy_brainrot' ? 'selected' : ''}>Spicy &amp; Brainrot (Hardcore)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="set-topic">Conversation Starter</label>
+            <select id="set-topic" class="select" ${isHost ? '' : 'disabled'}>
+              <option value="yes" ${state.settings.showTopic ? 'selected' : ''}>Show Topic Prompt</option>
+              <option value="no" ${!state.settings.showTopic ? 'selected' : ''}>No Prompt (Free Chat)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      ${
+        isHost
+          ? `<button type="button" class="btn btn-primary btn-block" id="btn-start">Deal Slang &amp; Start Round</button>`
+          : `<p class="muted" style="text-align: center;">Waiting for host to deal the slang…</p>`
+      }
+    </section>
+  `;
+}
+
+function renderPlaying(state: GameState): string {
+  const isHost = connection?.isHost ?? false;
+  const me = state.players[myId];
+  const others = Object.values(state.players).filter((p) => p.id !== myId);
+  const timer = state.roundEndsAt ? formatRemaining(state.roundEndsAt) : null;
+  const callOut = state.activeCallOut;
+
+  const myPoints = me ? calculateHandPoints(me.hand) : 0;
+
+  return `
+    ${renderTopBar()}
+    <section class="panel">
+      <div class="panel-header">
+        <div class="row">
+          <span class="badge badge-host">Round ${state.round}</span>
+          ${
+            timer
+              ? `<span id="round-timer" class="timer-pill ${timer.low ? 'low' : ''}">${timer.text}</span>`
+              : `<span class="badge">Untimed</span>`
+          }
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-toggle-hide">
+          ${hideCards ? '👁️ Show Cards' : '🙈 Hide Cards'}
+        </button>
+      </div>
+
+      ${
+        state.currentTopic
+          ? `
+        <div class="topic-box">
+          <div>
+            <div class="topic-label">Conversation Topic</div>
+            <p class="topic-text">${escapeHtml(state.currentTopic)}</p>
+          </div>
+          ${
+            isHost
+              ? `<button type="button" class="btn btn-ghost btn-sm" id="btn-reroll-topic">New Topic</button>`
+              : ''
+          }
+        </div>
+      `
+          : ''
+      }
+
+      ${
+        callOut
+          ? `
+        <div class="callout-banner ${callOut.resolved === 'safe' ? 'resolved-safe' : ''}" role="alert">
+          <div class="panel-header">
+            <strong>
+              ${
+                callOut.resolved === 'busted'
+                  ? `🚨 BUSTED! ${escapeHtml(callOut.targetName)} got caught!`
+                  : callOut.resolved === 'safe'
+                    ? `✅ False alarm! ${escapeHtml(callOut.targetName)} is safe.`
+                    : `🚨 ${escapeHtml(callOut.callerName)} called out ${escapeHtml(callOut.targetName)}!`
+              }
+            </strong>
+          </div>
+          ${
+            !callOut.resolved && (callOut.targetId === myId || isHost)
+              ? `
+            <div class="row">
+              <button type="button" class="btn btn-danger btn-sm" data-resolve-callout="busted" data-callout-id="${escapeHtml(callOut.id)}">
+                Busted (Caught!)
+              </button>
+              <button type="button" class="btn btn-accent btn-sm" data-resolve-callout="safe" data-callout-id="${escapeHtml(callOut.id)}">
+                False Alarm (Safe)
+              </button>
+            </div>
+          `
+              : ''
+          }
+        </div>
+      `
+          : ''
+      }
+
+      <div>
+        <div class="panel-header" style="margin-bottom: 10px;">
+          <h2 class="panel-title">Your Secret Slang (${myPoints} pts banked)</h2>
+        </div>
+        <div class="hand-grid ${hideCards ? 'is-hidden' : ''}">
+          ${
+            me?.hand
+              .map((item) => {
+                const card = SLANG_BY_ID[item.cardId];
+                if (!card) return '';
+                return `
+                  <article class="slang-card status-${item.status}">
+                    <div class="slang-card-body">
+                      <div class="slang-top">
+                        <h3 class="slang-term">“${escapeHtml(card.term)}”</h3>
+                        <span class="tier-pill tier-${card.tier}">${card.tier} · ${card.points} pt${card.points > 1 ? 's' : ''}</span>
+                      </div>
+                      <p class="slang-meaning">${escapeHtml(card.meaning)}</p>
+                      <p class="slang-example">e.g. “${escapeHtml(card.example)}”</p>
+                    </div>
+                    <div class="slang-actions">
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-smuggled ${item.status === 'smuggled' ? 'active' : ''}"
+                        data-card-id="${escapeHtml(card.id)}"
+                        data-status="smuggled"
+                      >
+                        ${item.status === 'smuggled' ? '✓ Smuggled' : 'Smuggled'}
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-caught ${item.status === 'caught' ? 'active' : ''}"
+                        data-card-id="${escapeHtml(card.id)}"
+                        data-status="caught"
+                      >
+                        ${item.status === 'caught' ? '✕ Caught' : 'Caught'}
+                      </button>
+                    </div>
+                  </article>
+                `;
+              })
+              .join('') ?? '<p class="muted">No cards dealt.</p>'
+          }
+        </div>
+      </div>
+
+      ${
+        others.length > 0
+          ? `
+        <div>
+          <h3 class="panel-title" style="margin-bottom: 8px;">Call Out a Suspect</h3>
+          <div class="row-wrap">
+            ${others
+              .map((p) => {
+                const doneCount = p.hand.filter((h) => h.status !== 'pending').length;
+                return `
+                  <button type="button" class="btn btn-ghost btn-sm" data-callout-target="${escapeHtml(p.id)}">
+                    🚨 ${escapeHtml(p.name)} <span class="badge">${doneCount}/${p.hand.length}</span>
+                  </button>
+                `;
+              })
+              .join('')}
+          </div>
+        </div>
+      `
+          : ''
+      }
+
+      ${
+        isHost
+          ? `<button type="button" class="btn btn-primary btn-block" id="btn-end-round">End Round &amp; Reveal Slang</button>`
+          : ''
+      }
+    </section>
+  `;
+}
+
+function renderReveal(state: GameState): string {
+  const isHost = connection?.isHost ?? false;
+  const sorted = Object.values(state.players).sort((a: Player, b: Player) => b.score - a.score);
+
+  return `
+    ${renderTopBar()}
+    <section class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">Round ${state.round} Reveal</h2>
+        <span class="badge badge-host">Scoreboard</span>
+      </div>
+
+      <div class="leaderboard">
+        ${sorted
+          .map(
+            (p, idx) => `
+          <div class="leader-row">
+            <div>
+              <span class="leader-rank">#${idx + 1}</span>
+              <strong>${escapeHtml(p.name)}</strong>
+              ${p.id === myId ? '<span class="badge">You</span>' : ''}
+            </div>
+            <div>
+              <span class="muted" style="margin-inline-end: 8px;">+${p.lastRoundScore} this round</span>
+              <strong>${p.score} pts</strong>
+            </div>
+          </div>
+        `,
+          )
+          .join('')}
+      </div>
+
+      <h3 class="panel-title">Everyone’s Secret Slang</h3>
+      ${sorted
+        .map(
+          (p) => `
+        <div class="reveal-player">
+          <div class="panel-header">
+            <strong>${escapeHtml(p.name)}</strong>
+            <span class="muted">+${p.lastRoundScore} pts</span>
+          </div>
+          <div class="reveal-tags">
+            ${p.hand
+              .map((item) => {
+                const card = SLANG_BY_ID[item.cardId];
+                if (!card) return '';
+                const icon = item.status === 'smuggled' ? '✓' : item.status === 'caught' ? '✕' : '•';
+                return `<span class="reveal-tag ${item.status}">${icon} ${escapeHtml(card.term)} (${card.points}p)</span>`;
+              })
+              .join('')}
+          </div>
+        </div>
+      `,
+        )
+        .join('')}
+
+      ${
+        isHost
+          ? `
+        <div class="grid-2">
+          <button type="button" class="btn btn-primary" id="btn-next-round">Next Round (Deal Fresh Slang)</button>
+          <button type="button" class="btn btn-ghost" id="btn-back-lobby">Back to Lobby</button>
+        </div>
+      `
+          : `<p class="muted" style="text-align: center;">Waiting for host to start the next round…</p>`
+      }
+    </section>
+  `;
+}
+
+function render(): void {
+  if (!connection) {
+    appEl.innerHTML = renderHome();
+    return;
+  }
+
+  if (!gameState) {
+    appEl.innerHTML = `
+      ${renderTopBar()}
+      <section class="panel">
+        <h2 class="panel-title">Connecting to room ${escapeHtml(connection.roomCode)}…</h2>
+        <p class="muted">Establishing peer-to-peer connection. Hang tight!</p>
+      </section>
+    `;
+    return;
+  }
+
+  if (gameState.phase === 'lobby') {
+    appEl.innerHTML = renderLobby(gameState);
+    const qrCanvas = document.getElementById('room-qr') as HTMLCanvasElement | null;
+    if (qrCanvas && lastRenderedQrRoom !== gameState.roomCode) {
+      lastRenderedQrRoom = gameState.roomCode;
+      void QRCode.toCanvas(qrCanvas, getRoomShareUrl(gameState.roomCode), {
+        width: 96,
+        margin: 1,
+      });
+    } else if (qrCanvas) {
+      void QRCode.toCanvas(qrCanvas, getRoomShareUrl(gameState.roomCode), {
+        width: 96,
+        margin: 1,
+      });
+    }
+  } else if (gameState.phase === 'playing') {
+    appEl.innerHTML = renderPlaying(gameState);
+  } else {
+    appEl.innerHTML = renderReveal(gameState);
+  }
+}
+
+// Event delegation for the whole app
+appEl.addEventListener('click', (event) => {
+  const target = event.target as HTMLElement | null;
+  if (!target) return;
+
+  const btn = target.closest('button');
+  if (!btn) return;
+
+  if (btn.id === 'btn-rules') {
+    rulesDialog.showModal();
+    return;
+  }
+  if (btn.id === 'btn-mute') {
+    setMuted(!isMuted());
+    render();
+    return;
+  }
+  if (btn.id === 'btn-leave') {
+    leaveRoom();
+    return;
+  }
+  if (btn.id === 'btn-host') {
+    const nameInput = document.getElementById('input-name') as HTMLInputElement | null;
+    startHosting(nameInput?.value ?? 'Host');
+    return;
+  }
+  if (btn.id === 'btn-join') {
+    const nameInput = document.getElementById('input-name') as HTMLInputElement | null;
+    const roomInput = document.getElementById('input-room') as HTMLInputElement | null;
+    joinExistingRoom(roomInput?.value ?? '', nameInput?.value ?? 'Player');
+    return;
+  }
+  if (btn.id === 'btn-start') {
+    playChime();
+    applyHostMutation((s) => startRound(s, false));
+    return;
+  }
+  if (btn.id === 'btn-reroll-topic') {
+    applyHostMutation((s) => rerollTopic(s));
+    return;
+  }
+  if (btn.id === 'btn-toggle-hide') {
+    hideCards = !hideCards;
+    render();
+    return;
+  }
+  if (btn.id === 'btn-end-round') {
+    playRevealSound();
+    applyHostMutation((s) => endRoundToReveal(s));
+    return;
+  }
+  if (btn.id === 'btn-next-round') {
+    playChime();
+    applyHostMutation((s) => startRound(s, true));
+    return;
+  }
+  if (btn.id === 'btn-back-lobby') {
+    applyHostMutation((s) => resetToLobby(s));
+    return;
+  }
+
+  // Card status toggle
+  const cardId = btn.getAttribute('data-card-id');
+  const nextStatus = btn.getAttribute('data-status') as CardStatus | null;
+  if (cardId && nextStatus && gameState) {
+    const me = gameState.players[myId];
+    const current = me?.hand.find((h) => h.cardId === cardId)?.status;
+    const resolvedStatus: CardStatus = current === nextStatus ? 'pending' : nextStatus;
+    if (resolvedStatus === 'smuggled') playSmuggleSound();
+    if (resolvedStatus === 'caught') playAlertSound();
+    sendClientAction({
+      type: 'set_card_status',
+      playerId: myId,
+      cardId,
+      status: resolvedStatus,
+    });
+    return;
+  }
+
+  // Call out suspect
+  const targetId = btn.getAttribute('data-callout-target');
+  if (targetId) {
+    playAlertSound();
+    sendClientAction({ type: 'call_out', playerId: myId, targetId });
+    return;
+  }
+
+  // Resolve call out
+  const outcome = btn.getAttribute('data-resolve-callout') as 'busted' | 'safe' | null;
+  const callOutId = btn.getAttribute('data-callout-id');
+  if (outcome && callOutId) {
+    sendClientAction({
+      type: 'resolve_callout',
+      playerId: myId,
+      callOutId,
+      outcome,
+    });
+  }
+});
+
+appEl.addEventListener('change', (event) => {
+  const target = event.target as HTMLElement | null;
+  if (!target || !connection?.isHost) return;
+
+  if (target.id === 'set-cards') {
+    const val = Number((target as HTMLSelectElement).value);
+    applyHostMutation((s) => updateSettings(s, { cardsPerPlayer: val }));
+  } else if (target.id === 'set-timer') {
+    const val = Number((target as HTMLSelectElement).value);
+    applyHostMutation((s) => updateSettings(s, { roundMinutes: val }));
+  } else if (target.id === 'set-pack') {
+    const val = (target as HTMLSelectElement).value as SlangPackFilter;
+    applyHostMutation((s) => updateSettings(s, { packFilter: val }));
+  } else if (target.id === 'set-topic') {
+    const val = (target as HTMLSelectElement).value === 'yes';
+    applyHostMutation((s) => updateSettings(s, { showTopic: val }));
+  }
+});
+
+render();
