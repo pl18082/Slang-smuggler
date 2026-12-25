@@ -1,5 +1,7 @@
 export type SlangTier = 'Subtle' | 'Spicy' | 'Brainrot';
 
+export type SlangOrigin = 'UK' | 'Top Boy' | 'Global';
+
 export interface SlangCard {
   id: string;
   term: string;
@@ -7,6 +9,7 @@ export interface SlangCard {
   points: 1 | 2 | 3;
   meaning: string;
   example: string;
+  origin?: SlangOrigin;
 }
 
 export type CardStatus = 'pending' | 'smuggled' | 'caught';
@@ -18,7 +21,12 @@ export interface DealtCard {
 
 export type GamePhase = 'lobby' | 'playing' | 'reveal';
 
-export type SlangPackFilter = 'all' | 'subtle_spicy' | 'spicy_brainrot';
+export type SlangPackFilter =
+  | 'uk_only'
+  | 'top_boy'
+  | 'all'
+  | 'subtle_spicy'
+  | 'spicy_brainrot';
 
 export interface GameSettings {
   cardsPerPlayer: number;

@@ -31,7 +31,7 @@ export function defaultSettings(): GameSettings {
   return {
     cardsPerPlayer: 3,
     roundMinutes: 10,
-    packFilter: 'all',
+    packFilter: 'uk_only',
     showTopic: true,
   };
 }
@@ -150,6 +150,12 @@ export function updateSettings(
 }
 
 function filterDeck(packFilter: SlangPackFilter): SlangCard[] {
+  if (packFilter === 'uk_only') {
+    return SLANG_DECK.filter((c) => c.origin === 'UK' || c.origin === 'Top Boy');
+  }
+  if (packFilter === 'top_boy') {
+    return SLANG_DECK.filter((c) => c.origin === 'Top Boy');
+  }
   if (packFilter === 'subtle_spicy') {
     return SLANG_DECK.filter((c) => c.tier === 'Subtle' || c.tier === 'Spicy');
   }

@@ -467,6 +467,11 @@ body {
   color: var(--text);
 }
 
+.badge-topboy {
+  background: #1f043a;
+  color: #ffe600;
+}
+
 /* Topic banner */
 .topic-box {
   background: linear-gradient(135deg, #fff1a8, #ffd6f0);

@@ -396,7 +396,7 @@ function renderTopBar(): string {
         <div class="brand-badge" aria-hidden="true">S+</div>
         <div>
           <h1 class="brand-title">Slang Smuggler</h1>
-          <p class="brand-sub">Slip Gen Z slang into chat unnoticed</p>
+          <p class="brand-sub">UK Slang &amp; Top Boy Edition</p>
         </div>
       </div>
       <div class="topbar-actions">
@@ -518,9 +518,11 @@ function renderLobby(state: GameState): string {
             </select>
           </div>
           <div class="field">
-            <label for="set-pack">Slang Intensity</label>
+            <label for="set-pack">Slang Pack</label>
             <select id="set-pack" class="select" ${isHost ? '' : 'disabled'}>
-              <option value="all" ${state.settings.packFilter === 'all' ? 'selected' : ''}>All Slang (Subtle to Brainrot)</option>
+              <option value="uk_only" ${state.settings.packFilter === 'uk_only' ? 'selected' : ''}>🇬🇧 UK Slang &amp; Top Boy (Default)</option>
+              <option value="top_boy" ${state.settings.packFilter === 'top_boy' ? 'selected' : ''}>📺 Top Boy Catchphrases Only</option>
+              <option value="all" ${state.settings.packFilter === 'all' ? 'selected' : ''}>🌍 All Slang (UK + Global Gen Z)</option>
               <option value="subtle_spicy" ${state.settings.packFilter === 'subtle_spicy' ? 'selected' : ''}>Subtle &amp; Spicy Only</option>
               <option value="spicy_brainrot" ${state.settings.packFilter === 'spicy_brainrot' ? 'selected' : ''}>Spicy &amp; Brainrot (Hardcore)</option>
             </select>
@@ -637,7 +639,10 @@ function renderPlaying(state: GameState): string {
                     <div class="slang-card-body">
                       <div class="slang-top">
                         <h3 class="slang-term">“${escapeHtml(card.term)}”</h3>
-                        <span class="tier-pill tier-${card.tier}">${card.tier} · ${card.points} pt${card.points > 1 ? 's' : ''}</span>
+                        <div class="row" style="gap: 6px; flex-wrap: wrap; justify-content: flex-end;">
+                          ${card.origin === 'Top Boy' ? `<span class="badge badge-topboy">📺 Top Boy</span>` : card.origin === 'UK' ? `<span class="badge">🇬🇧 UK</span>` : ''}
+                          <span class="tier-pill tier-${card.tier}">${card.tier} · ${card.points} pt${card.points > 1 ? 's' : ''}</span>
+                        </div>
                       </div>
                       <p class="slang-meaning">${escapeHtml(card.meaning)}</p>
                       <p class="slang-example">e.g. “${escapeHtml(card.example)}”</p>
