@@ -67,13 +67,13 @@ body {
 /* Top bar */
 .topbar {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: stretch;
   gap: 8px;
   background: var(--lemon);
   border: 3px solid var(--border);
   border-radius: var(--radius);
-  padding: 8px 12px;
+  padding: 10px 12px;
   box-shadow: var(--shadow-sm);
 }
 
@@ -119,6 +119,19 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
+}
+
+.topbar-actions .btn-sm {
+  flex: 1;
+  min-block-size: 36px;
+  padding: 6px 10px;
+}
+
+.topbar-actions .icon-btn {
+  min-inline-size: 38px;
+  min-block-size: 36px;
+  flex-shrink: 0;
 }
 
 /* Panels & Cards */
