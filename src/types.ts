@@ -21,6 +21,8 @@ export interface DealtCard {
 
 export type GamePhase = 'lobby' | 'playing' | 'reveal';
 
+export type GameMode = 'slang' | 'business';
+
 export type SlangPackFilter =
   | 'uk_only'
   | 'top_boy'
@@ -29,6 +31,7 @@ export type SlangPackFilter =
   | 'spicy_brainrot';
 
 export interface GameSettings {
+  mode: GameMode;
   cardsPerPlayer: number;
   roundMinutes: number; // 0 = untimed
   packFilter: SlangPackFilter;

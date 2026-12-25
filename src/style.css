@@ -1038,3 +1038,268 @@ dialog::backdrop {
     animation: none;
   }
 }
+
+/* ===== Business Mode: Pinstripe Suit & Silk Necktie ===== */
+body[data-mode='business'] {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(226, 232, 240, 0.1) 0px,
+      rgba(226, 232, 240, 0.1) 1px,
+      transparent 1px,
+      transparent 18px
+    ),
+    linear-gradient(180deg, #0d1726 0%, #16243d 55%, #0a1220 100%);
+  background-attachment: fixed;
+  color: #0f172a;
+  font-family: Georgia, 'Times New Roman', -apple-system, BlinkMacSystemFont, 'Segoe UI', serif;
+}
+
+body[data-mode='business'] .topbar {
+  background: #f8fafc;
+  border: 2.5px solid #d4af37;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  border-radius: 14px;
+  position: relative;
+}
+
+body[data-mode='business'] .brand-badge {
+  background: #991b1b;
+  color: #fef3c7;
+  border: 2px solid #d4af37;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  transform: none;
+  border-radius: 10px;
+}
+
+body[data-mode='business'] .brand-title {
+  color: #0f172a;
+  letter-spacing: 0.02em;
+}
+
+body[data-mode='business'] .brand-sub {
+  color: #475569;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.biz-collar {
+  display: none;
+}
+
+body[data-mode='business'] .biz-collar {
+  display: flex;
+  justify-content: center;
+  margin-block-start: -14px;
+  margin-block-end: -6px;
+  pointer-events: none;
+  position: relative;
+  z-index: 2;
+}
+
+.biz-tie-svg {
+  inline-size: 132px;
+  block-size: 46px;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+}
+
+body[data-mode='business'] .panel {
+  background: #f8fafc;
+  border: 2px solid #cbd5e1;
+  border-radius: 14px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42);
+}
+
+body[data-mode='business'] .panel-title {
+  color: #0f172a;
+}
+
+body[data-mode='business'] .muted {
+  color: #475569;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+body[data-mode='business'] .btn {
+  border: 1.5px solid #0f172a;
+  box-shadow: 0 2px 0 #0f172a;
+  border-radius: 8px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+body[data-mode='business'] .btn-primary {
+  background: #991b1b;
+  color: #fff;
+  border-color: #7f1d1d;
+}
+
+body[data-mode='business'] .btn-primary:hover:not(:disabled) {
+  background: #7f1d1d;
+}
+
+body[data-mode='business'] .btn-accent {
+  background: #0f172a;
+  color: #fef3c7;
+  border-color: #d4af37;
+}
+
+body[data-mode='business'] .btn-danger {
+  background: #7f1d1d;
+  color: #fff;
+}
+
+body[data-mode='business'] .btn-ghost {
+  background: #fff;
+  color: #0f172a;
+  border-color: #cbd5e1;
+  box-shadow: 0 1px 0 #cbd5e1;
+}
+
+body[data-mode='business'] .icon-btn {
+  background: #fff;
+  border: 1.5px solid #cbd5e1;
+  box-shadow: 0 1px 0 #cbd5e1;
+  border-radius: 8px;
+}
+
+body[data-mode='business'] .input,
+body[data-mode='business'] .select {
+  border: 1.5px solid #94a3b8;
+  border-radius: 8px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+body[data-mode='business'] .room-share {
+  background: #f1f5f9;
+  border: 1.5px solid #cbd5e1;
+  box-shadow: none;
+  border-radius: 10px;
+}
+
+body[data-mode='business'] .room-code-display {
+  color: #991b1b;
+  text-shadow: none;
+}
+
+body[data-mode='business'] .qr-box {
+  border: 2px solid #0f172a;
+  border-radius: 8px;
+}
+
+body[data-mode='business'] .copy-button {
+  background: #0f172a;
+  color: #fef3c7;
+  border: 1.5px solid #d4af37;
+  box-shadow: none;
+  border-radius: 8px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+body[data-mode='business'] .badge {
+  background: #e2e8f0;
+  color: #0f172a;
+  border: 1px solid #94a3b8;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+body[data-mode='business'] .badge-host {
+  background: #d4af37;
+  color: #0f172a;
+  border-color: #a16207;
+}
+
+body[data-mode='business'] .player-chip {
+  border: 1.5px solid #cbd5e1;
+  box-shadow: none;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+body[data-mode='business'] .topic-box {
+  background: linear-gradient(135deg, #f8fafc, #e2e8f0);
+  border: 1.5px solid #d4af37;
+  box-shadow: none;
+  border-radius: 10px;
+}
+
+body[data-mode='business'] .topic-label {
+  color: #991b1b;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+body[data-mode='business'] .slang-card {
+  border: 1.5px solid #cbd5e1;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+  border-radius: 10px;
+}
+
+body[data-mode='business'] .slang-card.status-smuggled {
+  background: #ecfdf5;
+  border-color: #059669;
+}
+
+body[data-mode='business'] .slang-card.status-caught {
+  background: #fef2f2;
+  border-color: #991b1b;
+}
+
+body[data-mode='business'] .tier-pill {
+  border: 1px solid #94a3b8;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+body[data-mode='business'] .tier-Subtle {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+body[data-mode='business'] .tier-Spicy {
+  background: #fef3c7;
+  color: #78350f;
+  border-color: #d4af37;
+}
+
+body[data-mode='business'] .tier-Brainrot {
+  background: #fee2e2;
+  color: #7f1d1d;
+  border-color: #991b1b;
+}
+
+body[data-mode='business'] .timer-pill {
+  background: #0f172a;
+  color: #fef3c7;
+  border: 1.5px solid #d4af37;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+body[data-mode='business'] .live-pill {
+  background: rgba(15, 23, 42, 0.88);
+  color: #f8fafc;
+  border: 1.5px solid #d4af37;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+body[data-mode='business'] .leader-row,
+body[data-mode='business'] .reveal-player {
+  border: 1.5px solid #cbd5e1;
+  box-shadow: none;
+  border-radius: 10px;
+}
+
+body[data-mode='business'] .leader-rank {
+  color: #991b1b;
+}
+
+body[data-mode='business'] .reveal-tag {
+  border: 1px solid #cbd5e1;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+body[data-mode='business'] dialog {
+  border: 2.5px solid #d4af37;
+  border-radius: 14px;
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.mode-switch-btn {
+  white-space: nowrap;
+}

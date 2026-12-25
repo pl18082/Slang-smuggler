@@ -1,6 +1,6 @@
 import QRCode from 'qrcode';
-import { SLANG_BY_ID } from './data/slang';
 import {
+  ALL_CARDS_BY_ID,
   calculateHandPoints,
   clearCallOut,
   createInitialGameState,
@@ -20,9 +20,11 @@ import './style.css';
 import type {
   CardStatus,
   ClientMessage,
+  GameMode,
   GameState,
   Player,
   SlangPackFilter,
+  SlangTier,
 } from './types';
 import { connectToRoom, type RoomConnection } from './utils/network';
 import { startGlobalPresence } from './utils/presence';
@@ -64,7 +66,21 @@ interface BeforeInstallPromptEvent extends Event {
 
 let deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
 let livePlayerCount = 1;
+let localMode: GameMode = 'slang';
 const debugLogs: string[] = [];
+
+function getActiveMode(): GameMode {
+  return gameState?.settings.mode ?? localMode;
+}
+
+function formatTierLabel(tier: SlangTier, mode: GameMode): string {
+  if (mode === 'business') {
+    if (tier === 'Subtle') return 'Safe';
+    if (tier === 'Spicy') return 'Bold';
+    return 'Exec';
+  }
+  return tier;
+}
 const peerToPlayer = new Map<string, string>();
 
 function addDebugLog(msg: string): void {
@@ -261,7 +277,7 @@ function startHosting(name: string): void {
   window.history.replaceState({}, '', url.toString());
 
   connection?.leave();
-  gameState = createInitialGameState(code, myId, myName);
+  gameState = createInitialGameState(code, myId, myName, localMode);
 
   connection = connectToRoom(code, true, {
     onClientMessage: handleClientMessage,
@@ -398,16 +414,20 @@ window.setInterval(() => {
 }, 1000);
 
 function renderTopBar(): string {
+  const mode = getActiveMode();
+  const isBiz = mode === 'business';
+  const canSwitchMode = !connection || (connection.isHost && gameState?.phase === 'lobby');
   return `
     <header class="topbar">
       <div class="brand">
-        <div class="brand-badge" aria-hidden="true">S+</div>
+        <div class="brand-badge" aria-hidden="true">${isBiz ? '👔' : 'S+'}</div>
         <div>
-          <h1 class="brand-title">Slang Smuggler</h1>
-          <p class="brand-sub">Slip secret slang into chat unnoticed</p>
+          <h1 class="brand-title">${isBiz ? 'Business Mode' : 'Slang Smuggler'}</h1>
+          <p class="brand-sub">${isBiz ? 'Corporate buzzword stealth game' : 'Slip secret slang into chat unnoticed'}</p>
         </div>
       </div>
       <div class="topbar-actions">
+        ${canSwitchMode ? `<button type="button" class="btn btn-ghost btn-sm mode-switch-btn" id="btn-toggle-mode" title="Switch mode">${isBiz ? '🍬 Slang' : '👔 Business'}</button>` : ''}
         ${deferredInstallPrompt ? `<button type="button" class="btn btn-accent btn-sm" id="btn-install">Install</button>` : ''}
         <button type="button" class="icon-btn" id="btn-mute" aria-label="${isMuted() ? 'Unmute sounds' : 'Mute sounds'}" title="${isMuted() ? 'Unmute' : 'Mute'}">
           ${isMuted() ? '🔇' : '🔊'}
@@ -416,18 +436,33 @@ function renderTopBar(): string {
         ${connection ? `<button type="button" class="btn btn-danger btn-sm" id="btn-leave">Leave</button>` : ''}
       </div>
     </header>
+    <div class="biz-collar" aria-hidden="true">
+      <svg class="biz-tie-svg" viewBox="0 0 132 46" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="8,0 66,18 48,4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+        <polygon points="124,0 66,18 84,4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+        <polygon points="56,4 76,4 73,16 59,16" fill="#991b1b" stroke="#450a0a" stroke-width="1.5"/>
+        <polygon points="59,16 73,16 80,38 66,46 52,38" fill="#991b1b" stroke="#450a0a" stroke-width="1.5"/>
+        <line x1="57" y1="24" x2="76" y2="33" stroke="#d4af37" stroke-width="3"/>
+        <line x1="54" y1="33" x2="70" y2="41" stroke="#d4af37" stroke-width="3"/>
+      </svg>
+    </div>
   `;
 }
 
 function renderHome(): string {
   const urlRoom = new URLSearchParams(window.location.search).get('room') ?? '';
+  const isBiz = getActiveMode() === 'business';
   return `
     ${renderTopBar()}
     ${errorMsg ? `<div class="error-banner" role="alert">${escapeHtml(errorMsg)}</div>` : ''}
     <section class="panel home-panel">
       <h2 class="panel-title">Join or Host a Room</h2>
       <p class="muted" style="font-size: 0.86rem;">
-        Everyone joins on their own phone and gets secret Gen Z slang to slip into chat.
+        ${
+          isBiz
+            ? 'Everyone joins on their phone and slips corporate buzzwords into chat unnoticed.'
+            : 'Everyone joins on their own phone and gets secret Gen Z slang to slip into chat.'
+        }
       </p>
       <div class="field">
         <label for="input-name">Your Name</label>
@@ -526,13 +561,23 @@ function renderLobby(state: GameState): string {
             </select>
           </div>
           <div class="field">
-            <label for="set-pack">Slang Pack</label>
+            <label for="set-pack">${state.settings.mode === 'business' ? 'Buzzword Pack' : 'Slang Pack'}</label>
             <select id="set-pack" class="select" ${isHost ? '' : 'disabled'}>
-              <option value="all" ${state.settings.packFilter === 'all' ? 'selected' : ''}>All Gen Z Slang (Default)</option>
-              <option value="uk_only" ${state.settings.packFilter === 'uk_only' ? 'selected' : ''}>UK Gen Z Only</option>
-              <option value="top_boy" ${state.settings.packFilter === 'top_boy' ? 'selected' : ''}>London Street Slang Only</option>
-              <option value="subtle_spicy" ${state.settings.packFilter === 'subtle_spicy' ? 'selected' : ''}>Subtle &amp; Spicy Only</option>
-              <option value="spicy_brainrot" ${state.settings.packFilter === 'spicy_brainrot' ? 'selected' : ''}>Maximum Unc Cringe (Spicy &amp; Brainrot)</option>
+              ${
+                state.settings.mode === 'business'
+                  ? `
+                <option value="all" ${state.settings.packFilter === 'all' ? 'selected' : ''}>All Business Buzzwords (Default)</option>
+                <option value="subtle_spicy" ${state.settings.packFilter === 'subtle_spicy' ? 'selected' : ''}>Safe &amp; Bold Only</option>
+                <option value="spicy_brainrot" ${state.settings.packFilter === 'spicy_brainrot' ? 'selected' : ''}>Peak Corporate Cringe (Bold &amp; Exec)</option>
+              `
+                  : `
+                <option value="all" ${state.settings.packFilter === 'all' ? 'selected' : ''}>All Gen Z Slang (Default)</option>
+                <option value="uk_only" ${state.settings.packFilter === 'uk_only' ? 'selected' : ''}>UK Gen Z Only</option>
+                <option value="top_boy" ${state.settings.packFilter === 'top_boy' ? 'selected' : ''}>London Street Slang Only</option>
+                <option value="subtle_spicy" ${state.settings.packFilter === 'subtle_spicy' ? 'selected' : ''}>Subtle &amp; Spicy Only</option>
+                <option value="spicy_brainrot" ${state.settings.packFilter === 'spicy_brainrot' ? 'selected' : ''}>Maximum Unc Cringe (Spicy &amp; Brainrot)</option>
+              `
+              }
             </select>
           </div>
           <div class="field">
@@ -640,14 +685,15 @@ function renderPlaying(state: GameState): string {
           ${
             me?.hand
               .map((item) => {
-                const card = SLANG_BY_ID[item.cardId];
+                const card = ALL_CARDS_BY_ID[item.cardId];
                 if (!card) return '';
+                const tierLabel = formatTierLabel(card.tier, state.settings.mode);
                 return `
                   <article class="slang-card status-${item.status}">
                     <div class="slang-card-body">
                       <div class="slang-top">
                         <h3 class="slang-term">“${escapeHtml(card.term)}”</h3>
-                        <span class="tier-pill tier-${card.tier}">${card.tier} · ${card.points} pt${card.points > 1 ? 's' : ''}</span>
+                        <span class="tier-pill tier-${card.tier}">${tierLabel} · ${card.points} pt${card.points > 1 ? 's' : ''}</span>
                       </div>
                       <p class="slang-meaning">${escapeHtml(card.meaning)}</p>
                       <p class="slang-example">e.g. “${escapeHtml(card.example)}”</p>
@@ -753,7 +799,7 @@ function renderReveal(state: GameState): string {
           <div class="reveal-tags">
             ${p.hand
               .map((item) => {
-                const card = SLANG_BY_ID[item.cardId];
+                const card = ALL_CARDS_BY_ID[item.cardId];
                 if (!card) return '';
                 const icon = item.status === 'smuggled' ? '✓' : item.status === 'caught' ? '✕' : '•';
                 return `<span class="reveal-tag ${item.status}">${icon} ${escapeHtml(card.term)} (${card.points}p)</span>`;
@@ -799,6 +845,7 @@ function updateLiveCountUI(count: number): void {
 }
 
 function render(): void {
+  document.body.dataset.mode = getActiveMode();
   if (!connection) {
     appEl.innerHTML = renderHome() + renderFooter();
     return;
@@ -890,6 +937,16 @@ appEl.addEventListener('click', (event) => {
   const btn = target.closest('button');
   if (!btn) return;
 
+  if (btn.id === 'btn-toggle-mode') {
+    const nextMode: GameMode = getActiveMode() === 'business' ? 'slang' : 'business';
+    if (connection?.isHost && gameState?.phase === 'lobby') {
+      applyHostMutation((s) => updateSettings(s, { mode: nextMode, packFilter: 'all' }));
+    } else {
+      localMode = nextMode;
+      render();
+    }
+    return;
+  }
   if (btn.id === 'btn-install' && deferredInstallPrompt) {
     const promptEvent = deferredInstallPrompt;
     deferredInstallPrompt = null;

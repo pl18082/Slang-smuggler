@@ -1,13 +1,20 @@
+import { BUSINESS_BY_ID, BUSINESS_DECK, BUSINESS_TOPICS } from '../data/business';
 import { CONVERSATION_TOPICS, SLANG_BY_ID, SLANG_DECK } from '../data/slang';
 import type {
   CardStatus,
   DealtCard,
+  GameMode,
   GameSettings,
   GameState,
   Player,
   SlangCard,
   SlangPackFilter,
 } from '../types';
+
+export const ALL_CARDS_BY_ID: Record<string, SlangCard> = {
+  ...SLANG_BY_ID,
+  ...BUSINESS_BY_ID,
+};
 
 export function generateRoomCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -27,8 +34,9 @@ export function shuffle<T>(arr: readonly T[]): T[] {
   return copy;
 }
 
-export function defaultSettings(): GameSettings {
+export function defaultSettings(mode: GameMode = 'slang'): GameSettings {
   return {
+    mode,
     cardsPerPlayer: 3,
     roundMinutes: 10,
     packFilter: 'all',
@@ -40,6 +48,7 @@ export function createInitialGameState(
   roomCode: string,
   hostId: string,
   hostName: string,
+  mode: GameMode = 'slang',
 ): GameState {
   const host: Player = {
     id: hostId,
@@ -55,7 +64,7 @@ export function createInitialGameState(
     roomCode,
     phase: 'lobby',
     round: 1,
-    settings: defaultSettings(),
+    settings: defaultSettings(mode),
     players: { [hostId]: host },
     usedCardIds: [],
     currentTopic: null,
@@ -113,6 +122,7 @@ export function upsertPlayer(
       nextState.usedCardIds,
       nextState.settings.cardsPerPlayer,
       nextState.settings.packFilter,
+      nextState.settings.mode,
     );
     nextState.players[playerId] = { ...player, hand: dealt };
     nextState.usedCardIds = usedIds;
@@ -149,28 +159,39 @@ export function updateSettings(
   };
 }
 
-function filterDeck(packFilter: SlangPackFilter): SlangCard[] {
+function filterDeck(packFilter: SlangPackFilter, mode: GameMode = 'slang'): SlangCard[] {
+  const source = mode === 'business' ? BUSINESS_DECK : SLANG_DECK;
+  if (mode === 'business') {
+    if (packFilter === 'subtle_spicy') {
+      return source.filter((c) => c.tier === 'Subtle' || c.tier === 'Spicy');
+    }
+    if (packFilter === 'spicy_brainrot') {
+      return source.filter((c) => c.tier === 'Spicy' || c.tier === 'Brainrot');
+    }
+    return source;
+  }
   if (packFilter === 'uk_only') {
-    return SLANG_DECK.filter((c) => c.origin === 'UK' || c.origin === 'Top Boy');
+    return source.filter((c) => c.origin === 'UK' || c.origin === 'Top Boy');
   }
   if (packFilter === 'top_boy') {
-    return SLANG_DECK.filter((c) => c.origin === 'Top Boy');
+    return source.filter((c) => c.origin === 'Top Boy');
   }
   if (packFilter === 'subtle_spicy') {
-    return SLANG_DECK.filter((c) => c.tier === 'Subtle' || c.tier === 'Spicy');
+    return source.filter((c) => c.tier === 'Subtle' || c.tier === 'Spicy');
   }
   if (packFilter === 'spicy_brainrot') {
-    return SLANG_DECK.filter((c) => c.tier === 'Spicy' || c.tier === 'Brainrot');
+    return source.filter((c) => c.tier === 'Spicy' || c.tier === 'Brainrot');
   }
-  return SLANG_DECK;
+  return source;
 }
 
 function dealHand(
   usedCardIds: string[],
   count: number,
   packFilter: SlangPackFilter,
+  mode: GameMode = 'slang',
 ): { dealt: DealtCard[]; usedIds: string[] } {
-  const pool = filterDeck(packFilter);
+  const pool = filterDeck(packFilter, mode);
   const usedSet = new Set(usedCardIds);
   let available = shuffle(pool.filter((c) => !usedSet.has(c.id)));
 
@@ -198,9 +219,10 @@ function dealHand(
   };
 }
 
-export function pickRandomTopic(exclude?: string | null): string {
-  const candidates = CONVERSATION_TOPICS.filter((t) => t !== exclude);
-  const list = candidates.length > 0 ? candidates : CONVERSATION_TOPICS;
+export function pickRandomTopic(exclude?: string | null, mode: GameMode = 'slang'): string {
+  const source = mode === 'business' ? BUSINESS_TOPICS : CONVERSATION_TOPICS;
+  const candidates = source.filter((t) => t !== exclude);
+  const list = candidates.length > 0 ? candidates : source;
   return list[Math.floor(Math.random() * list.length)];
 }
 
@@ -213,6 +235,7 @@ export function startRound(state: GameState, isNextRound = false): GameState {
       usedIds,
       state.settings.cardsPerPlayer,
       state.settings.packFilter,
+      state.settings.mode,
     );
     usedIds = dealtResult.usedIds;
     updatedPlayers[player.id] = {
@@ -234,7 +257,7 @@ export function startRound(state: GameState, isNextRound = false): GameState {
     players: updatedPlayers,
     usedCardIds: usedIds,
     currentTopic: state.settings.showTopic
-      ? pickRandomTopic(state.currentTopic)
+      ? pickRandomTopic(state.currentTopic, state.settings.mode)
       : null,
     roundEndsAt,
     activeCallOut: null,
@@ -245,7 +268,7 @@ export function startRound(state: GameState, isNextRound = false): GameState {
 export function rerollTopic(state: GameState): GameState {
   return {
     ...state,
-    currentTopic: pickRandomTopic(state.currentTopic),
+    currentTopic: pickRandomTopic(state.currentTopic, state.settings.mode),
     updatedAt: Date.now(),
   };
 }
@@ -329,7 +352,7 @@ export function clearCallOut(state: GameState): GameState {
 export function calculateHandPoints(hand: DealtCard[]): number {
   return hand.reduce((sum, item) => {
     if (item.status !== 'smuggled') return sum;
-    const card = SLANG_BY_ID[item.cardId];
+    const card = ALL_CARDS_BY_ID[item.cardId];
     return sum + (card?.points ?? 1);
   }, 0);
 }
