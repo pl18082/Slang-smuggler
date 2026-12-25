@@ -31,7 +31,7 @@ export function defaultSettings(): GameSettings {
   return {
     cardsPerPlayer: 3,
     roundMinutes: 10,
-    packFilter: 'uk_only',
+    packFilter: 'all',
     showTopic: true,
   };
 }

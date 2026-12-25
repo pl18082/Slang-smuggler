@@ -527,11 +527,11 @@ function renderLobby(state: GameState): string {
           <div class="field">
             <label for="set-pack">Slang Pack</label>
             <select id="set-pack" class="select" ${isHost ? '' : 'disabled'}>
-              <option value="uk_only" ${state.settings.packFilter === 'uk_only' ? 'selected' : ''}>Core Pack (Default)</option>
+              <option value="all" ${state.settings.packFilter === 'all' ? 'selected' : ''}>All Gen Z Slang (Default)</option>
+              <option value="uk_only" ${state.settings.packFilter === 'uk_only' ? 'selected' : ''}>UK Gen Z Only</option>
               <option value="top_boy" ${state.settings.packFilter === 'top_boy' ? 'selected' : ''}>London Street Slang Only</option>
-              <option value="all" ${state.settings.packFilter === 'all' ? 'selected' : ''}>All Gen Z Slang</option>
               <option value="subtle_spicy" ${state.settings.packFilter === 'subtle_spicy' ? 'selected' : ''}>Subtle &amp; Spicy Only</option>
-              <option value="spicy_brainrot" ${state.settings.packFilter === 'spicy_brainrot' ? 'selected' : ''}>Spicy &amp; Brainrot (Hardcore)</option>
+              <option value="spicy_brainrot" ${state.settings.packFilter === 'spicy_brainrot' ? 'selected' : ''}>Maximum Unc Cringe (Spicy &amp; Brainrot)</option>
             </select>
           </div>
           <div class="field">
