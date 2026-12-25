@@ -56,6 +56,12 @@ let lastRenderedQrRoom: string | null = null;
 let lastAlertId: string | null = null;
 let joinRetryTimer: number | null = null;
 let connectingStartedAt: number | null = null;
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+let deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
 const debugLogs: string[] = [];
 const peerToPlayer = new Map<string, string>();
 
@@ -400,6 +406,7 @@ function renderTopBar(): string {
         </div>
       </div>
       <div class="topbar-actions">
+        ${deferredInstallPrompt ? `<button type="button" class="btn btn-accent btn-sm" id="btn-install">Install</button>` : ''}
         <button type="button" class="icon-btn" id="btn-mute" aria-label="${isMuted() ? 'Unmute sounds' : 'Mute sounds'}" title="${isMuted() ? 'Unmute' : 'Mute'}">
           ${isMuted() ? '🔇' : '🔊'}
         </button>
@@ -865,6 +872,13 @@ appEl.addEventListener('click', (event) => {
   const btn = target.closest('button');
   if (!btn) return;
 
+  if (btn.id === 'btn-install' && deferredInstallPrompt) {
+    const promptEvent = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    render();
+    void promptEvent.prompt();
+    return;
+  }
   if (btn.id === 'btn-rules') {
     rulesDialog.showModal();
     return;
@@ -990,4 +1004,22 @@ document.addEventListener('visibilitychange', () => {
   } else {
     connection.sendToHost({ type: 'join', playerId: myId, name: myName });
   }
+});
+
+// Progressive Web App (PWA) installability
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  deferredInstallPrompt = event as BeforeInstallPromptEvent;
+  render();
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  render();
 });
