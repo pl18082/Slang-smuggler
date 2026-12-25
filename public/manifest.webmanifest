@@ -1,7 +1,7 @@
 {
-  "name": "Slang Smuggler — UK Edition",
+  "name": "Slang Smuggler",
   "short_name": "Slang Smuggler",
-  "description": "Multiplayer UK & Gen Z slang stealth party game. Slip secret phrases into chat without getting clocked!",
+  "description": "Multiplayer slang stealth party game. Slip secret phrases into chat without getting clocked!",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
