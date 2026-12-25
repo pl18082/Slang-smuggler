@@ -424,10 +424,10 @@ function renderHome(): string {
   return `
     ${renderTopBar()}
     ${errorMsg ? `<div class="error-banner" role="alert">${escapeHtml(errorMsg)}</div>` : ''}
-    <section class="panel">
+    <section class="panel home-panel">
       <h2 class="panel-title">Join or Host a Room</h2>
-      <p class="muted">
-        Play with friends in person or on a call. Everyone joins on their own phone and gets secret Gen Z slang to smuggle into the conversation.
+      <p class="muted" style="font-size: 0.86rem;">
+        Everyone joins on their own phone and gets secret Gen Z slang to slip into chat.
       </p>
       <div class="field">
         <label for="input-name">Your Name</label>
@@ -435,19 +435,18 @@ function renderHome(): string {
       </div>
 
       <div class="grid-2">
-        <div class="panel" style="padding: 14px; background: #fff;">
-          <h3 class="panel-title">Start a New Room</h3>
-          <p class="muted">Get a 4-letter code and QR code for your group.</p>
+        <div class="panel" style="padding: 12px; background: #fff; gap: 8px;">
+          <h3 class="panel-title" style="font-size: 1rem;">Start a New Room</h3>
+          <p class="muted" style="font-size: 0.82rem;">Get a 4-letter code &amp; QR code.</p>
           <button type="button" class="btn btn-primary btn-block" id="btn-host">Host Room</button>
         </div>
 
-        <div class="panel" style="padding: 14px; background: #fff;">
-          <h3 class="panel-title">Join a Room</h3>
-          <div class="field">
-            <label for="input-room">Room Code</label>
-            <input id="input-room" class="input" type="text" maxlength="6" placeholder="e.g. XK7P" value="${escapeHtml(urlRoom.toUpperCase())}" style="text-transform: uppercase; letter-spacing: 0.12em; font-weight: 800;" />
+        <div class="panel" style="padding: 12px; background: #fff; gap: 8px;">
+          <h3 class="panel-title" style="font-size: 1rem;">Join a Room</h3>
+          <div class="home-join-row">
+            <input id="input-room" class="input" type="text" maxlength="6" placeholder="CODE" aria-label="Room Code" value="${escapeHtml(urlRoom.toUpperCase())}" style="text-transform: uppercase; letter-spacing: 0.12em; font-weight: 800;" />
+            <button type="button" class="btn btn-accent" id="btn-join">Join</button>
           </div>
-          <button type="button" class="btn btn-accent btn-block" id="btn-join">Join Room</button>
         </div>
       </div>
     </section>

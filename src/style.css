@@ -55,13 +55,13 @@ body {
 }
 
 #app {
-  min-block-size: 100dvb;
+  min-block-size: calc(100dvb - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   max-inline-size: 720px;
   margin-inline: auto;
-  padding: 14px 16px 28px;
-  gap: 16px;
+  padding: 10px 14px 12px;
+  gap: 10px;
 }
 
 /* Top bar */
@@ -69,11 +69,11 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   background: var(--lemon);
   border: 3px solid var(--border);
   border-radius: var(--radius);
-  padding: 10px 14px;
+  padding: 8px 12px;
   box-shadow: var(--shadow-sm);
 }
 
@@ -126,11 +126,11 @@ body {
   background: var(--bg-elevated);
   border: 3px solid var(--border);
   border-radius: var(--radius);
-  padding: 16px;
+  padding: 14px;
   box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 11px;
 }
 
 .panel-header {
@@ -763,10 +763,26 @@ dialog::backdrop {
   font-size: 0.9rem;
 }
 
+.home-join-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.home-join-row .input {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.home-join-row .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 /* Global footer counter */
 .app-footer {
   margin-block-start: auto;
-  padding-block-start: 6px;
+  padding-block-start: 4px;
   display: flex;
   justify-content: center;
 }
