@@ -55,7 +55,22 @@ let hideCards = false;
 let lastRenderedQrRoom: string | null = null;
 let lastAlertId: string | null = null;
 let joinRetryTimer: number | null = null;
+let connectingStartedAt: number | null = null;
+const debugLogs: string[] = [];
 const peerToPlayer = new Map<string, string>();
+
+function addDebugLog(msg: string): void {
+  const ts = new Date().toISOString().slice(11, 23);
+  debugLogs.push(`[${ts}] ${msg}`);
+  if (debugLogs.length > 40) debugLogs.shift();
+}
+
+window.addEventListener('error', (e) => {
+  addDebugLog(`ERR: ${e.message}`);
+});
+window.addEventListener('unhandledrejection', (e) => {
+  addDebugLog(`REJ: ${String(e.reason)}`);
+});
 
 const appEl = document.getElementById('app')!;
 const rulesDialog = document.getElementById('rules-dialog') as HTMLDialogElement;
@@ -279,9 +294,13 @@ function joinExistingRoom(roomCode: string, name: string): void {
 
   connection?.leave();
   gameState = null;
+  connectingStartedAt = Date.now();
+  debugLogs.length = 0;
+  addDebugLog(`Joining room=${cleanCode} name="${myName}" online=${navigator.onLine}`);
 
   connection = connectToRoom(cleanCode, false, {
-    onHostMessage: (msg) => {
+    onHostMessage: (msg, peerId) => {
+      addDebugLog(`HostMsg ${msg.type} from ${peerId.slice(0, 6)}`);
       if (msg.type === 'state') {
         const prevPhase = gameState?.phase;
         gameState = msg.state;
@@ -298,13 +317,18 @@ function joinExistingRoom(roomCode: string, name: string): void {
         leaveRoom();
       }
     },
-    onPeerJoin: () => {
+    onPeerJoin: (peerId) => {
+      addDebugLog(`onPeerJoin ${peerId.slice(0, 6)}`);
       connection?.sendToHost({ type: 'join', playerId: myId, name: myName });
+    },
+    onPeerLeave: (peerId) => {
+      addDebugLog(`onPeerLeave ${peerId.slice(0, 6)}`);
     },
   });
 
   // Keep retrying join every 1.5s until host state arrives
   if (joinRetryTimer !== null) window.clearInterval(joinRetryTimer);
+  let attempt = 0;
   const sendJoin = () => {
     if (!connection || connection.isHost || gameState) {
       if (joinRetryTimer !== null) {
@@ -313,6 +337,8 @@ function joinExistingRoom(roomCode: string, name: string): void {
       }
       return;
     }
+    attempt += 1;
+    addDebugLog(`sendJoin #${attempt} (peers=${connection.getPeerCount()})`);
     connection.sendToHost({ type: 'join', playerId: myId, name: myName });
     render();
   };
@@ -327,6 +353,7 @@ function leaveRoom(): void {
     window.clearInterval(joinRetryTimer);
     joinRetryTimer = null;
   }
+  connectingStartedAt = null;
   connection?.leave();
   connection = null;
   gameState = null;
@@ -750,6 +777,19 @@ function render(): void {
 
   if (!gameState) {
     const peerCount = connection.getPeerCount();
+    const elapsedSec = connectingStartedAt ? Math.floor((Date.now() - connectingStartedAt) / 1000) : 0;
+    const showDebug = elapsedSec >= 10;
+    const peerStates = showDebug ? connection.getPeerDebugInfo() : [];
+    const debugText = showDebug
+      ? [
+          `Room: ${connection.roomCode} | Elapsed: ${elapsedSec}s | Online: ${navigator.onLine}`,
+          `UA: ${navigator.userAgent}`,
+          `Peers (${peerCount}): ${peerStates.length ? peerStates.join(' ; ') : 'none'}`,
+          `--- Logs ---`,
+          ...debugLogs,
+        ].join('\n')
+      : '';
+
     appEl.innerHTML = `
       ${renderTopBar()}
       <section class="panel">
@@ -758,7 +798,7 @@ function render(): void {
           ${
             peerCount > 0
               ? `Found ${peerCount} peer(s) in room — waiting for host state…`
-              : 'Establishing peer-to-peer connection. Hang tight!'
+              : `Establishing peer-to-peer connection (${elapsedSec}s)…`
           }
         </p>
         <p class="muted" style="font-size: 0.82rem;">
@@ -766,6 +806,24 @@ function render(): void {
         </p>
         <button type="button" class="btn btn-primary" id="btn-retry-join">Retry Connection</button>
       </section>
+      ${
+        showDebug
+          ? `
+        <section class="panel" style="background: #fff;">
+          <div class="panel-header">
+            <h3 class="panel-title">Connection Debug (${elapsedSec}s)</h3>
+            <span class="copy">
+              <button type="button" class="copy-button" command="--copy" commandfor="debug-log-text" aria-label="Copy debug logs">
+                Copy Debug
+              </button>
+              <span class="tip" role="status"></span>
+            </span>
+          </div>
+          <pre id="debug-log-text" style="margin: 0; font-size: 0.74rem; line-height: 1.35; white-space: pre-wrap; word-break: break-word; background: var(--bg-soft); padding: 10px; border-radius: 12px; border: 2px solid var(--border); max-block-size: 240px; overflow: auto;">${escapeHtml(debugText)}</pre>
+        </section>
+      `
+          : ''
+      }
     `;
     return;
   }

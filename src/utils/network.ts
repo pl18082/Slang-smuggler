@@ -10,6 +10,7 @@ export interface RoomConnection {
   broadcastState: (msg: HostMessage) => void;
   sendToPeer: (msg: HostMessage, peerId: string) => void;
   getPeerCount: () => number;
+  getPeerDebugInfo: () => string[];
   leave: () => void;
 }
 
@@ -83,6 +84,11 @@ export function connectToRoom(
       void sendHostMsg(JSON.stringify(msg), peerId);
     },
     getPeerCount: () => Object.keys(room.getPeers()).length,
+    getPeerDebugInfo: () =>
+      Object.entries(room.getPeers()).map(([id, pc]) => {
+        const rtc = pc as unknown as Partial<RTCPeerConnection>;
+        return `${id.slice(0, 6)}: conn=${rtc.connectionState ?? '?'} ice=${rtc.iceConnectionState ?? '?'} gath=${rtc.iceGatheringState ?? '?'}`;
+      }),
     leave: () => {
       room.leave();
     },
