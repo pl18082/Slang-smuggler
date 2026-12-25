@@ -780,10 +780,12 @@ function render(): void {
     const elapsedSec = connectingStartedAt ? Math.floor((Date.now() - connectingStartedAt) / 1000) : 0;
     const showDebug = elapsedSec >= 10;
     const peerStates = showDebug ? connection.getPeerDebugInfo() : [];
+    const relayStates = showDebug ? connection.getRelayDebugInfo() : [];
     const debugText = showDebug
       ? [
           `Room: ${connection.roomCode} | Elapsed: ${elapsedSec}s | Online: ${navigator.onLine}`,
           `UA: ${navigator.userAgent}`,
+          `Relays: ${relayStates.length ? relayStates.join(' ; ') : 'none'}`,
           `Peers (${peerCount}): ${peerStates.length ? peerStates.join(' ; ') : 'none'}`,
           `--- Logs ---`,
           ...debugLogs,

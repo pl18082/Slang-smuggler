@@ -1,4 +1,4 @@
-import { joinRoom, type Room } from 'trystero/mqtt';
+import { getRelaySockets, joinRoom, type Room } from 'trystero/mqtt';
 import type { ClientMessage, HostMessage } from '../types';
 
 const APP_ID = 'slang-smuggler-party-v1';
@@ -11,6 +11,7 @@ export interface RoomConnection {
   sendToPeer: (msg: HostMessage, peerId: string) => void;
   getPeerCount: () => number;
   getPeerDebugInfo: () => string[];
+  getRelayDebugInfo: () => string[];
   leave: () => void;
 }
 
@@ -89,6 +90,14 @@ export function connectToRoom(
         const rtc = pc as unknown as Partial<RTCPeerConnection>;
         return `${id.slice(0, 6)}: conn=${rtc.connectionState ?? '?'} ice=${rtc.iceConnectionState ?? '?'} gath=${rtc.iceGatheringState ?? '?'}`;
       }),
+    getRelayDebugInfo: () => {
+      const states = ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED'];
+      return Object.entries(getRelaySockets()).map(([url, sock]) => {
+        const s = sock as unknown as { readyState?: number };
+        const label = typeof s.readyState === 'number' ? (states[s.readyState] ?? String(s.readyState)) : '?';
+        return `${url.replace('wss://', '')}: ${label}`;
+      });
+    },
     leave: () => {
       room.leave();
     },
