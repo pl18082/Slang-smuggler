@@ -41,6 +41,48 @@
 
     <div id="app"></div>
 
+    <dialog id="share-dialog" closedby="any" aria-labelledby="share-title">
+      <div class="dialog-inner">
+        <div class="dialog-header">
+          <h1 id="share-title">Sharing is caring 💖</h1>
+          <form method="dialog">
+            <button type="submit" class="icon-btn" value="close" aria-label="Close share menu">✕</button>
+          </form>
+        </div>
+        <div class="dialog-body">
+          <p class="muted" style="margin-block-end: 10px;">
+            Send Slang Smuggler to your mates so everyone can install it and play!
+          </p>
+          <span id="share-link-value" class="sr-value"></span>
+          <div class="share-grid" id="share-links-grid"></div>
+          <div class="copy-row" style="margin-block-start: 10px; justify-content: center;">
+            <span class="copy">
+              <button type="button" class="copy-button" command="--copy" commandfor="share-link-value" aria-label="Copy app share link">
+                Copy Share Link
+              </button>
+              <span class="tip" role="status"></span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="install-guide-dialog" closedby="any" aria-labelledby="install-guide-title">
+      <div class="dialog-inner">
+        <div class="dialog-header">
+          <h1 id="install-guide-title">Install Slang Smuggler</h1>
+          <form method="dialog">
+            <button type="submit" class="icon-btn" value="close" aria-label="Close install instructions">✕</button>
+          </form>
+        </div>
+        <div class="dialog-body" id="install-guide-body"></div>
+        <form method="dialog" class="dialog-actions" style="gap: 8px;">
+          <button type="button" class="btn btn-accent" id="btn-install-guide-prompt" hidden>Install App</button>
+          <button type="submit" class="btn btn-primary" value="ok" autofocus>Got it</button>
+        </form>
+      </div>
+    </dialog>
+
     <dialog id="online-dialog" closedby="any" aria-labelledby="online-title">
       <div class="dialog-inner">
         <div class="dialog-header">

@@ -1401,3 +1401,72 @@ body[data-mode='business'] dialog {
     animation: none;
   }
 }
+
+/* ===== Heart-Shaped Share FAB ===== */
+.share-fab {
+  position: fixed;
+  inset-block-end: calc(16px + env(safe-area-inset-bottom));
+  inset-inline-end: calc(16px + env(safe-area-inset-right));
+  z-index: 800;
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  inline-size: 62px;
+  block-size: 58px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(3px 4px 0 #1f043a);
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.share-fab:active {
+  transform: translate(2px, 2px) scale(0.95);
+  filter: drop-shadow(1px 2px 0 #1f043a);
+}
+
+.share-fab-svg {
+  inline-size: 100%;
+  block-size: 100%;
+  display: block;
+}
+
+.share-fab-heart {
+  fill: var(--bubblegum);
+  stroke: var(--border);
+  stroke-width: 3.2;
+  stroke-linejoin: round;
+}
+
+body[data-mode='business'] .share-fab-heart {
+  fill: #991b1b;
+  stroke: #d4af37;
+}
+
+body[data-mode='business'] .share-fab {
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+}
+
+.share-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.share-link-btn {
+  text-decoration: none;
+}
+
+.install-steps {
+  margin: 8px 0 0;
+  padding-inline-start: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.92rem;
+}
+
+.install-steps li {
+  line-height: 1.4;
+}

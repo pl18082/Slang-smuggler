@@ -99,10 +99,17 @@ window.addEventListener('unhandledrejection', (e) => {
 const appEl = document.getElementById('app')!;
 const rulesDialog = document.getElementById('rules-dialog') as HTMLDialogElement;
 const onlineDialog = document.getElementById('online-dialog') as HTMLDialogElement;
+const shareDialog = document.getElementById('share-dialog') as HTMLDialogElement;
+const installGuideDialog = document.getElementById('install-guide-dialog') as HTMLDialogElement;
+const installGuidePromptBtn = document.getElementById('btn-install-guide-prompt') as HTMLButtonElement | null;
+
+const INSTALL_GUIDE_SEEN_KEY = 'slang_smuggler_install_guide_seen';
+const openedViaSharedLink = new URLSearchParams(window.location.search).has('shared');
+let pendingSharedInstallPrompt = openedViaSharedLink;
 
 // Light-dismiss fallback for browsers without <dialog closedby> (per Modern Web Guidance)
 if (!('closedBy' in HTMLDialogElement.prototype)) {
-  for (const dialog of [rulesDialog, onlineDialog]) {
+  for (const dialog of [rulesDialog, onlineDialog, shareDialog, installGuideDialog]) {
     dialog.addEventListener('click', (event) => {
       if (event.target !== dialog) return;
       const rect = dialog.getBoundingClientRect();
@@ -116,6 +123,19 @@ if (!('closedBy' in HTMLDialogElement.prototype)) {
     });
   }
 }
+
+installGuideDialog.addEventListener('close', () => {
+  localStorage.setItem(INSTALL_GUIDE_SEEN_KEY, '1');
+});
+
+installGuidePromptBtn?.addEventListener('click', () => {
+  if (!deferredInstallPrompt) return;
+  const promptEvent = deferredInstallPrompt;
+  deferredInstallPrompt = null;
+  installGuidePromptBtn.hidden = true;
+  render();
+  void promptEvent.prompt();
+});
 
 // Copy button logic (per Modern Web Guidance copy-button)
 const copyTimers = new WeakMap<HTMLElement, number>();
@@ -200,7 +220,123 @@ function escapeHtml(str: string): string {
 function getRoomShareUrl(roomCode: string): string {
   const url = new URL(window.location.href);
   url.searchParams.set('room', roomCode);
+  url.searchParams.delete('shared');
   return url.toString();
+}
+
+function getAppShareUrl(): string {
+  const url = new URL(window.location.origin + window.location.pathname);
+  url.searchParams.set('shared', '1');
+  return url.toString();
+}
+
+function renderShareFab(): string {
+  return `
+    <button type="button" class="share-fab" id="fab-share" aria-label="Share Slang Smuggler" title="Share Slang Smuggler">
+      <svg class="share-fab-svg" viewBox="0 0 64 60" aria-hidden="true">
+        <path
+          class="share-fab-heart"
+          d="M32 54 C32 54 6 37 6 19 C6 10.5 12.5 4 20.5 4 C25.8 4 30.1 7 32 11.2 C33.9 7 38.2 4 43.5 4 C51.5 4 58 10.5 58 19 C58 37 32 54 32 54 Z"
+        />
+        <g stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+          <line x1="25.5" y1="27" x2="36.5" y2="21" />
+          <line x1="25.5" y1="29" x2="36.5" y2="35" />
+        </g>
+        <circle cx="23" cy="28" r="3.6" fill="#ffffff" />
+        <circle cx="39" cy="20" r="3.6" fill="#ffffff" />
+        <circle cx="39" cy="36" r="3.6" fill="#ffffff" />
+      </svg>
+    </button>
+  `;
+}
+
+function openShareDialog(): void {
+  const shareUrl = getAppShareUrl();
+  const shareText = 'Come play Slang Smuggler — try to slip secret slang into chat without getting caught!';
+  const fullText = `${shareText} ${shareUrl}`;
+
+  const valueEl = document.getElementById('share-link-value');
+  if (valueEl) valueEl.textContent = shareUrl;
+
+  const gridEl = document.getElementById('share-links-grid');
+  if (gridEl) {
+    const encodedUrl = encodeURIComponent(shareUrl);
+    const encodedText = encodeURIComponent(shareText);
+    const encodedFull = encodeURIComponent(fullText);
+    const canNativeShare = typeof navigator.share === 'function';
+
+    gridEl.innerHTML = `
+      ${canNativeShare ? `<button type="button" class="btn btn-primary btn-sm" id="btn-native-share" style="grid-column: 1 / -1;">📤 Share via…</button>` : ''}
+      <a class="btn btn-accent btn-sm share-link-btn" href="https://wa.me/?text=${encodedFull}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+      <a class="btn btn-ghost btn-sm share-link-btn" href="sms:?&body=${encodedFull}">Text / SMS</a>
+      <a class="btn btn-ghost btn-sm share-link-btn" href="mailto:?subject=${encodeURIComponent('Play Slang Smuggler!')}&body=${encodedFull}">Email</a>
+      <a class="btn btn-ghost btn-sm share-link-btn" href="https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}" target="_blank" rel="noopener noreferrer">X / Twitter</a>
+    `;
+
+    const nativeBtn = document.getElementById('btn-native-share');
+    nativeBtn?.addEventListener('click', () => {
+      void navigator.share({ title: 'Slang Smuggler', text: shareText, url: shareUrl }).catch(() => {});
+    });
+  }
+
+  shareDialog.showModal();
+}
+
+function detectDevicePlatform(): 'ios' | 'android' | 'other' {
+  const ua = navigator.userAgent || '';
+  const isIOS =
+    /iPad|iPhone|iPod/.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (isIOS) return 'ios';
+  if (/Android/i.test(ua)) return 'android';
+  return 'other';
+}
+
+function maybeShowSharedInstallGuide(): void {
+  if (!pendingSharedInstallPrompt) return;
+  pendingSharedInstallPrompt = false;
+
+  const isStandalone =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    Boolean((navigator as unknown as { standalone?: boolean }).standalone);
+  if (isStandalone || localStorage.getItem(INSTALL_GUIDE_SEEN_KEY)) return;
+
+  const bodyEl = document.getElementById('install-guide-body');
+  if (!bodyEl) return;
+
+  const platform = detectDevicePlatform();
+  if (platform === 'ios') {
+    bodyEl.innerHTML = `
+      <p class="muted">Someone shared <strong>Slang Smuggler</strong> with you! Add it to your iPhone or iPad Home Screen for full-screen play:</p>
+      <ol class="install-steps">
+        <li>Tap the <strong>Share</strong> button (square with arrow) in Safari’s toolbar.</li>
+        <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+        <li>Tap <strong>Add</strong> in the top-right corner.</li>
+      </ol>
+    `;
+  } else if (platform === 'android') {
+    bodyEl.innerHTML = `
+      <p class="muted">Someone shared <strong>Slang Smuggler</strong> with you! Install it on your Android device like a real app:</p>
+      <ol class="install-steps">
+        <li>Tap <strong>Install App</strong> below if it appears, or open Chrome’s <strong>⋮ Menu</strong>.</li>
+        <li>Tap <strong>Install app</strong> (or <strong>Add to Home screen</strong>).</li>
+        <li>Confirm <strong>Install</strong> and launch it from your home screen!</li>
+      </ol>
+    `;
+  } else {
+    bodyEl.innerHTML = `
+      <p class="muted">Someone shared <strong>Slang Smuggler</strong> with you! Install it for quick access:</p>
+      <ol class="install-steps">
+        <li>In Chrome or Edge, click the <strong>Install</strong> icon in the address bar (or open the browser menu).</li>
+        <li>Click <strong>Install Slang Smuggler</strong>.</li>
+      </ol>
+    `;
+  }
+
+  if (installGuidePromptBtn) {
+    installGuidePromptBtn.hidden = !deferredInstallPrompt;
+  }
+  installGuideDialog.showModal();
 }
 
 function broadcastIfHost(): void {
@@ -919,7 +1055,7 @@ function updateLiveCountUI(count: number): void {
 function render(): void {
   document.body.dataset.mode = getActiveMode();
   if (!connection) {
-    appEl.innerHTML = renderHome();
+    appEl.innerHTML = renderHome() + renderShareFab();
     return;
   }
 
@@ -974,12 +1110,13 @@ function render(): void {
       `
           : ''
       }
+      ${renderShareFab()}
     `;
     return;
   }
 
   if (gameState.phase === 'lobby') {
-    appEl.innerHTML = renderLobby(gameState);
+    appEl.innerHTML = renderLobby(gameState) + renderShareFab();
     const qrCanvas = document.getElementById('room-qr') as HTMLCanvasElement | null;
     if (qrCanvas && lastRenderedQrRoom !== gameState.roomCode) {
       lastRenderedQrRoom = gameState.roomCode;
@@ -997,7 +1134,7 @@ function render(): void {
     appEl.innerHTML = getScreenProgressSvg(gameState) + renderPlaying(gameState);
     syncScreenProgressViewport();
   } else {
-    appEl.innerHTML = renderReveal(gameState);
+    appEl.innerHTML = renderReveal(gameState) + renderShareFab();
   }
 }
 
@@ -1024,6 +1161,10 @@ appEl.addEventListener('click', (event) => {
     deferredInstallPrompt = null;
     render();
     void promptEvent.prompt();
+    return;
+  }
+  if (btn.id === 'fab-share') {
+    openShareDialog();
     return;
   }
   if (btn.id === 'btn-online-count') {
@@ -1168,6 +1309,7 @@ if ('serviceWorker' in navigator) {
 window.addEventListener('beforeinstallprompt', (event) => {
   event.preventDefault();
   deferredInstallPrompt = event as BeforeInstallPromptEvent;
+  if (installGuidePromptBtn) installGuidePromptBtn.hidden = false;
   render();
 });
 
@@ -1206,7 +1348,10 @@ startGlobalPresence(myId, updateLiveCountUI);
     dismissed = true;
     if (timer !== null) window.clearTimeout(timer);
     splash.classList.add('is-done');
-    window.setTimeout(() => splash.remove(), 500);
+    window.setTimeout(() => {
+      splash.remove();
+      maybeShowSharedInstallGuide();
+    }, 500);
   };
 
   skipBtn?.addEventListener('click', dismiss);
