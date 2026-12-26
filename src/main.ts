@@ -98,20 +98,23 @@ window.addEventListener('unhandledrejection', (e) => {
 
 const appEl = document.getElementById('app')!;
 const rulesDialog = document.getElementById('rules-dialog') as HTMLDialogElement;
+const onlineDialog = document.getElementById('online-dialog') as HTMLDialogElement;
 
 // Light-dismiss fallback for browsers without <dialog closedby> (per Modern Web Guidance)
 if (!('closedBy' in HTMLDialogElement.prototype)) {
-  rulesDialog.addEventListener('click', (event) => {
-    if (event.target !== rulesDialog) return;
-    const rect = rulesDialog.getBoundingClientRect();
-    const isDialogContent =
-      rect.top <= event.clientY &&
-      event.clientY <= rect.top + rect.height &&
-      rect.left <= event.clientX &&
-      event.clientX <= rect.left + rect.width;
-    if (isDialogContent) return;
-    rulesDialog.close();
-  });
+  for (const dialog of [rulesDialog, onlineDialog]) {
+    dialog.addEventListener('click', (event) => {
+      if (event.target !== dialog) return;
+      const rect = dialog.getBoundingClientRect();
+      const isDialogContent =
+        rect.top <= event.clientY &&
+        event.clientY <= rect.top + rect.height &&
+        rect.left <= event.clientX &&
+        event.clientX <= rect.left + rect.width;
+      if (isDialogContent) return;
+      dialog.close();
+    });
+  }
 }
 
 // Copy button logic (per Modern Web Guidance copy-button)
@@ -478,7 +481,7 @@ function renderTopBar(): string {
   return `
     <header class="topbar">
       <div class="brand">
-        <div class="brand-badge" aria-hidden="true">${isBiz ? '👔' : 'S+'}</div>
+        <button type="button" class="brand-badge" id="btn-online-count" aria-label="Show live players online" title="Live players online">${isBiz ? '👔' : 'S+'}</button>
         <div>
           <h1 class="brand-title">${isBiz ? 'Business Mode' : 'Slang Smuggler'}</h1>
           <p class="brand-sub">${isBiz ? 'Corporate buzzword stealth game' : 'Slip secret slang into chat unnoticed'}</p>
@@ -883,29 +886,20 @@ function renderReveal(state: GameState): string {
   `;
 }
 
-function renderFooter(): string {
-  return `
-    <footer class="app-footer" aria-live="polite">
-      <span class="live-pill">
-        <span class="dot" aria-hidden="true"></span>
-        <span id="live-player-count">${livePlayerCount}</span> ${livePlayerCount === 1 ? 'player' : 'players'} online across all games
-      </span>
-    </footer>
-  `;
-}
-
 function updateLiveCountUI(count: number): void {
   livePlayerCount = count;
-  const footer = document.querySelector('.app-footer .live-pill');
-  if (footer) {
-    footer.innerHTML = `<span class="dot" aria-hidden="true"></span><span id="live-player-count">${count}</span> ${count === 1 ? 'player' : 'players'} online across all games`;
+  const countEl = document.getElementById('online-dialog-count');
+  const labelEl = document.getElementById('online-dialog-label');
+  if (countEl) countEl.textContent = String(count);
+  if (labelEl) {
+    labelEl.textContent = `${count === 1 ? 'player' : 'players'} online across all games`;
   }
 }
 
 function render(): void {
   document.body.dataset.mode = getActiveMode();
   if (!connection) {
-    appEl.innerHTML = renderHome() + renderFooter();
+    appEl.innerHTML = renderHome();
     return;
   }
 
@@ -960,13 +954,12 @@ function render(): void {
       `
           : ''
       }
-      ${renderFooter()}
     `;
     return;
   }
 
   if (gameState.phase === 'lobby') {
-    appEl.innerHTML = renderLobby(gameState) + renderFooter();
+    appEl.innerHTML = renderLobby(gameState);
     const qrCanvas = document.getElementById('room-qr') as HTMLCanvasElement | null;
     if (qrCanvas && lastRenderedQrRoom !== gameState.roomCode) {
       lastRenderedQrRoom = gameState.roomCode;
@@ -981,9 +974,9 @@ function render(): void {
       });
     }
   } else if (gameState.phase === 'playing') {
-    appEl.innerHTML = getScreenProgressSvg(gameState) + renderPlaying(gameState) + renderFooter();
+    appEl.innerHTML = getScreenProgressSvg(gameState) + renderPlaying(gameState);
   } else {
-    appEl.innerHTML = renderReveal(gameState) + renderFooter();
+    appEl.innerHTML = renderReveal(gameState);
   }
 }
 
@@ -1010,6 +1003,11 @@ appEl.addEventListener('click', (event) => {
     deferredInstallPrompt = null;
     render();
     void promptEvent.prompt();
+    return;
+  }
+  if (btn.id === 'btn-online-count') {
+    updateLiveCountUI(livePlayerCount);
+    onlineDialog.showModal();
     return;
   }
   if (btn.id === 'btn-rules') {

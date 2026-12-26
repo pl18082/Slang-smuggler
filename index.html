@@ -41,6 +41,24 @@
 
     <div id="app"></div>
 
+    <dialog id="online-dialog" closedby="any" aria-labelledby="online-title">
+      <div class="dialog-inner">
+        <div class="dialog-header">
+          <h1 id="online-title">Live Players</h1>
+          <form method="dialog">
+            <button type="submit" class="icon-btn" value="close" aria-label="Close live players">✕</button>
+          </form>
+        </div>
+        <div class="dialog-body" style="text-align: center; padding-block: 10px;">
+          <div style="display: inline-flex; align-items: center; gap: 10px; font-size: 1.5rem; font-weight: 900;">
+            <span class="dot" style="inline-size: 12px; block-size: 12px;" aria-hidden="true"></span>
+            <span id="online-dialog-count">1</span>
+          </div>
+          <p id="online-dialog-label" class="muted" style="margin-top: 6px;">player online across all games</p>
+        </div>
+      </div>
+    </dialog>
+
     <dialog id="rules-dialog" closedby="any" aria-labelledby="rules-title">
       <div class="dialog-inner">
         <div class="dialog-header">
