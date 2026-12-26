@@ -460,24 +460,44 @@ window.setInterval(() => {
   updateScreenProgress();
 }, 1000);
 
-window.addEventListener('resize', () => {
-  if (!gameState || gameState.phase !== 'playing' || !gameState.roundEndsAt) return;
+function syncScreenProgressViewport(): void {
   const svg = document.getElementById('screen-progress-svg');
   if (!svg) return;
-  const w = Math.max(320, window.innerWidth);
-  const h = Math.max(320, window.innerHeight);
+  const bounds = svg.getBoundingClientRect();
+  const w = Math.max(200, Math.round(bounds.width || window.innerWidth));
+  const h = Math.max(200, Math.round(bounds.height || window.innerHeight));
   const inset = 6;
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
   for (const rect of svg.querySelectorAll('rect.track, rect.bar')) {
     rect.setAttribute('width', String(w - inset * 2));
     rect.setAttribute('height', String(h - inset * 2));
   }
+}
+
+window.addEventListener('resize', () => {
+  if (!gameState || gameState.phase !== 'playing' || !gameState.roundEndsAt) return;
+  syncScreenProgressViewport();
 });
 
 function renderTopBar(): string {
   const mode = getActiveMode();
   const isBiz = mode === 'business';
+  const isPlaying = gameState?.phase === 'playing';
   const canSwitchMode = !connection || (connection.isHost && gameState?.phase === 'lobby');
+  if (isPlaying) {
+    return `
+      <header class="topbar is-compact">
+        <button type="button" class="brand-badge" id="btn-online-count" aria-label="Show live players online" title="Live players online">${isBiz ? '👔' : 'S+'}</button>
+        <div class="topbar-actions">
+          <button type="button" class="icon-btn" id="btn-mute" aria-label="${isMuted() ? 'Unmute sounds' : 'Mute sounds'}" title="${isMuted() ? 'Unmute' : 'Mute'}">
+            ${isMuted() ? '🔇' : '🔊'}
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-rules">Rules</button>
+          <button type="button" class="btn btn-danger btn-sm" id="btn-leave">Leave</button>
+        </div>
+      </header>
+    `;
+  }
   return `
     <header class="topbar">
       <div class="brand">
@@ -975,6 +995,7 @@ function render(): void {
     }
   } else if (gameState.phase === 'playing') {
     appEl.innerHTML = getScreenProgressSvg(gameState) + renderPlaying(gameState);
+    syncScreenProgressViewport();
   } else {
     appEl.innerHTML = renderReveal(gameState);
   }

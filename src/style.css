@@ -50,32 +50,47 @@ body {
 }
 
 body {
-  min-block-size: 100dvb;
+  block-size: 100dvb;
+  overflow: hidden;
   padding-block-start: env(safe-area-inset-top);
   padding-block-end: env(safe-area-inset-bottom);
+  padding-inline-start: env(safe-area-inset-left);
+  padding-inline-end: env(safe-area-inset-right);
 }
 
 #app {
-  min-block-size: calc(100dvb - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  block-size: 100%;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   max-inline-size: 720px;
   margin-inline: auto;
-  padding: 18px;
+  padding: 16px;
   gap: 8px;
 }
 
-/* Top bar */
 .topbar {
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 6px;
   background: var(--lemon);
   border: 3px solid var(--border);
-  border-radius: 18px;
+  border-radius: 16px;
   padding: 8px 10px;
   box-shadow: var(--shadow-sm);
+}
+
+.topbar.is-compact {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+}
+
+.topbar.is-compact .topbar-actions {
+  flex: 1;
 }
 
 .brand {
@@ -139,15 +154,23 @@ body {
 }
 
 /* Panels & Cards */
+#app > .panel {
+  flex: 0 1 auto;
+  min-block-size: 0;
+  max-block-size: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .panel {
   background: var(--bg-elevated);
   border: 3px solid var(--border);
-  border-radius: 18px;
-  padding: 11px 12px;
+  border-radius: 16px;
+  padding: 10px 11px;
   box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
 }
 
 .panel-header {
@@ -1329,9 +1352,12 @@ body[data-mode='business'] dialog {
 /* ===== Brat Green Full-Screen Perimeter Progress Bar ===== */
 .screen-progress-ring {
   position: fixed;
-  inset: 0;
-  inline-size: 100%;
-  block-size: 100%;
+  inset-block-start: env(safe-area-inset-top);
+  inset-block-end: env(safe-area-inset-bottom);
+  inset-inline-start: env(safe-area-inset-left);
+  inset-inline-end: env(safe-area-inset-right);
+  inline-size: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right));
+  block-size: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   pointer-events: none;
   z-index: 900;
 }
