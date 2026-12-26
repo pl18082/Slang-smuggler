@@ -60,8 +60,8 @@ body {
   flex-direction: column;
   max-inline-size: 720px;
   margin-inline: auto;
-  padding: 10px 14px 12px;
-  gap: 10px;
+  padding: 18px;
+  gap: 8px;
 }
 
 /* Top bar */
@@ -69,11 +69,11 @@ body {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 8px;
+  gap: 6px;
   background: var(--lemon);
   border: 3px solid var(--border);
-  border-radius: var(--radius);
-  padding: 10px 12px;
+  border-radius: 18px;
+  padding: 8px 10px;
   box-shadow: var(--shadow-sm);
 }
 
@@ -85,23 +85,23 @@ body {
 }
 
 .brand-badge {
-  inline-size: 42px;
-  block-size: 42px;
-  border-radius: 14px;
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: 11px;
   background: var(--bubblegum);
   color: #fff;
-  border: 3px solid var(--border);
+  border: 2.5px solid var(--border);
   box-shadow: 2px 2px 0 var(--border);
   display: grid;
   place-items: center;
   font-weight: 900;
-  font-size: 1rem;
+  font-size: 0.9rem;
   flex-shrink: 0;
   transform: rotate(-4deg);
 }
 
 .brand-title {
-  font-size: 1.2rem;
+  font-size: 1.05rem;
   font-weight: 900;
   letter-spacing: -0.02em;
   margin: 0;
@@ -109,7 +109,7 @@ body {
 }
 
 .brand-sub {
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 700;
   color: var(--text-muted);
   margin: 0;
@@ -138,32 +138,32 @@ body {
 .panel {
   background: var(--bg-elevated);
   border: 3px solid var(--border);
-  border-radius: var(--radius);
-  padding: 14px;
+  border-radius: 18px;
+  padding: 11px 12px;
   box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 9px;
 }
 
 .panel-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
 .panel-title {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 0.98rem;
   font-weight: 900;
   color: var(--text);
 }
 
 .muted {
   color: var(--text-muted);
-  font-size: 0.9rem;
+  font-size: 0.84rem;
   font-weight: 600;
   margin: 0;
 }
@@ -171,18 +171,18 @@ body {
 /* Buttons */
 .btn {
   appearance: none;
-  border: 3px solid var(--border);
-  border-radius: 14px;
-  padding: 11px 16px;
+  border: 2.5px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 12px;
   font: inherit;
   font-weight: 900;
-  font-size: 0.95rem;
+  font-size: 0.88rem;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-block-size: 44px;
+  gap: 6px;
+  min-block-size: 38px;
   box-shadow: var(--shadow-sm);
   transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
   color: var(--text);
@@ -224,10 +224,10 @@ body {
 }
 
 .btn-sm {
-  min-block-size: 36px;
-  padding: 6px 12px;
-  font-size: 0.85rem;
-  border-radius: 11px;
+  min-block-size: 32px;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  border-radius: 10px;
 }
 
 .btn-block {
@@ -265,14 +265,14 @@ body {
 .input,
 .select {
   inline-size: 100%;
-  min-block-size: 44px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  border: 3px solid var(--border);
+  min-block-size: 38px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  border: 2.5px solid var(--border);
   background: #fff;
   color: var(--text);
   font: inherit;
-  font-size: 0.98rem;
+  font-size: 0.9rem;
   font-weight: 700;
 }
 
@@ -544,13 +544,13 @@ body {
 
 .slang-card {
   background: #fff;
-  border: 3px solid var(--border);
+  border: 2.5px solid var(--border);
   box-shadow: var(--shadow-sm);
-  border-radius: 18px;
-  padding: 14px;
+  border-radius: 14px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 7px;
   transition: background-color 0.15s ease;
 }
 
@@ -571,7 +571,7 @@ body {
 }
 
 .slang-term {
-  font-size: 1.4rem;
+  font-size: 1.2rem;
   font-weight: 900;
   letter-spacing: -0.02em;
   margin: 0;
@@ -604,14 +604,14 @@ body {
 }
 
 .slang-meaning {
-  font-size: 0.92rem;
+  font-size: 0.84rem;
   font-weight: 700;
   color: var(--text);
   margin: 0;
 }
 
 .slang-example {
-  font-size: 0.85rem;
+  font-size: 0.78rem;
   color: var(--text-muted);
   font-style: italic;
   font-weight: 600;
@@ -803,13 +803,13 @@ dialog::backdrop {
 .live-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 14px;
+  gap: 6px;
+  padding: 5px 11px;
   border-radius: 999px;
   background: var(--bg-elevated);
   border: 2.5px solid var(--border);
   box-shadow: 2px 2px 0 var(--border);
-  font-size: 0.84rem;
+  font-size: 0.76rem;
   font-weight: 800;
   color: var(--text);
 }
