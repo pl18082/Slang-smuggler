@@ -389,14 +389,51 @@ function leaveRoom(): void {
   render();
 }
 
-function formatRemaining(endsAt: number): { text: string; low: boolean } {
-  const diffSec = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+function formatRemaining(endsAt: number): { text: string; low: boolean; remainingMs: number } {
+  const remainingMs = Math.max(0, endsAt - Date.now());
+  const diffSec = Math.ceil(remainingMs / 1000);
   const mins = Math.floor(diffSec / 60);
   const secs = diffSec % 60;
   return {
     text: `${mins}:${secs.toString().padStart(2, '0')}`,
     low: diffSec <= 30,
+    remainingMs,
   };
+}
+
+function getScreenProgressSvg(state: GameState): string {
+  if (state.phase !== 'playing' || !state.roundEndsAt || state.settings.roundMinutes <= 0) {
+    return '';
+  }
+  const totalMs = state.settings.roundMinutes * 60 * 1000;
+  const { low, remainingMs } = formatRemaining(state.roundEndsAt);
+  const fraction = Math.max(0, Math.min(1, remainingMs / totalMs));
+  const w = Math.max(320, window.innerWidth);
+  const h = Math.max(320, window.innerHeight);
+  const inset = 5;
+  const rw = w - inset * 2;
+  const rh = h - inset * 2;
+  const dashOffset = (100 * (1 - fraction)).toFixed(3);
+  return `
+    <svg id="screen-progress-svg" class="screen-progress-ring ${low ? 'is-low' : ''}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
+      <rect class="track" x="${inset}" y="${inset}" width="${rw}" height="${rh}" rx="18" ry="18" pathLength="100" />
+      <rect id="screen-progress-bar" class="bar" x="${inset}" y="${inset}" width="${rw}" height="${rh}" rx="18" ry="18" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${dashOffset}" />
+    </svg>
+  `;
+}
+
+function updateScreenProgress(): void {
+  if (!gameState || gameState.phase !== 'playing' || !gameState.roundEndsAt || gameState.settings.roundMinutes <= 0) {
+    return;
+  }
+  const svg = document.getElementById('screen-progress-svg');
+  const bar = document.getElementById('screen-progress-bar');
+  if (!svg || !bar) return;
+  const totalMs = gameState.settings.roundMinutes * 60 * 1000;
+  const { low, remainingMs } = formatRemaining(gameState.roundEndsAt);
+  const fraction = Math.max(0, Math.min(1, remainingMs / totalMs));
+  bar.setAttribute('stroke-dashoffset', (100 * (1 - fraction)).toFixed(3));
+  svg.classList.toggle('is-low', low);
 }
 
 // Tick timer every second when round is timed
@@ -411,7 +448,22 @@ window.setInterval(() => {
       playRevealSound();
     }
   }
+  updateScreenProgress();
 }, 1000);
+
+window.addEventListener('resize', () => {
+  if (!gameState || gameState.phase !== 'playing' || !gameState.roundEndsAt) return;
+  const svg = document.getElementById('screen-progress-svg');
+  if (!svg) return;
+  const w = Math.max(320, window.innerWidth);
+  const h = Math.max(320, window.innerHeight);
+  const inset = 5;
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  for (const rect of svg.querySelectorAll('rect')) {
+    rect.setAttribute('width', String(w - inset * 2));
+    rect.setAttribute('height', String(h - inset * 2));
+  }
+});
 
 function renderTopBar(): string {
   const mode = getActiveMode();
@@ -923,7 +975,7 @@ function render(): void {
       });
     }
   } else if (gameState.phase === 'playing') {
-    appEl.innerHTML = renderPlaying(gameState) + renderFooter();
+    appEl.innerHTML = getScreenProgressSvg(gameState) + renderPlaying(gameState) + renderFooter();
   } else {
     appEl.innerHTML = renderReveal(gameState) + renderFooter();
   }

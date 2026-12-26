@@ -1316,3 +1316,52 @@ body[data-mode='business'] dialog {
 .mode-switch-btn {
   white-space: nowrap;
 }
+
+/* ===== Brat Green Full-Screen Perimeter Progress Bar ===== */
+.screen-progress-ring {
+  position: fixed;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+  z-index: 900;
+}
+
+.screen-progress-ring rect.track {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.22);
+  stroke-width: 10;
+}
+
+.screen-progress-ring rect.bar {
+  fill: none;
+  stroke: #8ace00;
+  stroke-width: 10;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 8px rgba(138, 206, 0, 0.85));
+  transition: stroke-dashoffset 0.9s linear, stroke 0.3s ease;
+}
+
+.screen-progress-ring.is-low rect.bar {
+  stroke: #ff1744;
+  filter: drop-shadow(0 0 10px rgba(255, 23, 68, 0.95));
+  animation: bratPulse 0.9s ease-in-out infinite;
+}
+
+@keyframes bratPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-progress-ring rect.bar {
+    transition: none;
+  }
+  .screen-progress-ring.is-low rect.bar {
+    animation: none;
+  }
+}
