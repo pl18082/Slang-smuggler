@@ -1,4 +1,4 @@
-const CACHE_NAME = 'slang-smuggler-v10';
+const CACHE_NAME = 'slang-smuggler-v11';
 const APP_SHELL = [
   './',
   './index.html',

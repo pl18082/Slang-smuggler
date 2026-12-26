@@ -410,14 +410,20 @@ function getScreenProgressSvg(state: GameState): string {
   const fraction = Math.max(0, Math.min(1, remainingMs / totalMs));
   const w = Math.max(320, window.innerWidth);
   const h = Math.max(320, window.innerHeight);
-  const inset = 5;
+  const inset = 6;
   const rw = w - inset * 2;
   const rh = h - inset * 2;
   const dashOffset = (100 * (1 - fraction)).toFixed(3);
   return `
     <svg id="screen-progress-svg" class="screen-progress-ring ${low ? 'is-low' : ''}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
-      <rect class="track" x="${inset}" y="${inset}" width="${rw}" height="${rh}" rx="18" ry="18" pathLength="100" />
-      <rect id="screen-progress-bar" class="bar" x="${inset}" y="${inset}" width="${rw}" height="${rh}" rx="18" ry="18" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${dashOffset}" />
+      <defs>
+        <pattern id="brat-pink-stripes" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="12" height="24" fill="#8ace00" />
+          <rect x="12" width="12" height="24" fill="#ff2e93" />
+        </pattern>
+      </defs>
+      <rect class="track" x="${inset}" y="${inset}" width="${rw}" height="${rh}" rx="0" ry="0" pathLength="100" />
+      <rect id="screen-progress-bar" class="bar" x="${inset}" y="${inset}" width="${rw}" height="${rh}" rx="0" ry="0" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${dashOffset}" />
     </svg>
   `;
 }
@@ -457,9 +463,9 @@ window.addEventListener('resize', () => {
   if (!svg) return;
   const w = Math.max(320, window.innerWidth);
   const h = Math.max(320, window.innerHeight);
-  const inset = 5;
+  const inset = 6;
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  for (const rect of svg.querySelectorAll('rect')) {
+  for (const rect of svg.querySelectorAll('rect.track, rect.bar')) {
     rect.setAttribute('width', String(w - inset * 2));
     rect.setAttribute('height', String(h - inset * 2));
   }
