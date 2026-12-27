@@ -18,6 +18,7 @@ rules_version = '2';
 // Fields:
 //   - state: map (required, max 32 top-level keys) - current game state
 //   - updatedAt: number (required, >= 0) - client epoch ms timestamp
+//   - expireAt: timestamp (optional) - Firestore TTL auto-deletion (30 days)
 // Access: get, create, update allowed; list and delete denied.
 //
 // Subcollection: slangRooms/{roomCode}/actions/{actionId}
@@ -32,6 +33,7 @@ rules_version = '2';
 // Document ID: ^[a-zA-Z0-9_-]{4,64}$
 // Fields:
 //   - ts: number (required, >= 0) - heartbeat epoch ms timestamp
+//   - expireAt: timestamp (optional) - Firestore TTL auto-deletion (24 hours)
 // Access: read, create, update, delete allowed.
 //
 // Collection: chandlersRooms/{roomCode}
@@ -73,12 +75,13 @@ service cloud.firestore {
     // ===============================================================
 
     function isValidRoomState(data) {
-      return hasOnlyAllowedFields(['state', 'updatedAt'])
+      return hasOnlyAllowedFields(['state', 'updatedAt', 'expireAt'])
         && hasRequiredFields(['state', 'updatedAt'])
         && data.state is map
         && data.state.size() <= 32
         && data.updatedAt is number
-        && data.updatedAt >= 0;
+        && data.updatedAt >= 0
+        && (!('expireAt' in data) || data.expireAt is timestamp);
     }
 
     function isValidAction(data) {
@@ -95,10 +98,11 @@ service cloud.firestore {
     }
 
     function isValidPresence(data) {
-      return hasOnlyAllowedFields(['ts'])
+      return hasOnlyAllowedFields(['ts', 'expireAt'])
         && hasRequiredFields(['ts'])
         && data.ts is number
-        && data.ts >= 0;
+        && data.ts >= 0
+        && (!('expireAt' in data) || data.expireAt is timestamp);
     }
 
     // ===============================================================

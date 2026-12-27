@@ -4,12 +4,14 @@ import {
   doc,
   onSnapshot,
   setDoc,
+  Timestamp,
 } from 'firebase/firestore';
 import { getDb } from './firebase';
 
 const PRESENCE_COL = 'slangPresence';
-const HEARTBEAT_MS = 45_000;
-const STALE_MS = 120_000;
+const HEARTBEAT_MS = 10 * 60_000; // 10 minutes
+const STALE_MS = 15 * 60_000; // 15 minutes
+const TTL_MS = 24 * 60 * 60_000; // Auto-delete after 24h via Firestore TTL
 
 export function startGlobalPresence(
   playerId: string,
@@ -37,7 +39,10 @@ export function startGlobalPresence(
     if (closed) return;
     const now = Date.now();
     active.set(safeId, now);
-    void setDoc(myRef, { ts: now }).catch(() => {});
+    void setDoc(myRef, {
+      ts: now,
+      expireAt: Timestamp.fromMillis(now + TTL_MS),
+    }).catch(() => {});
     emitCount();
   }
 
@@ -75,7 +80,7 @@ export function startGlobalPresence(
 
   publishAlive();
   heartbeatTimer = window.setInterval(publishAlive, HEARTBEAT_MS);
-  pruneTimer = window.setInterval(emitCount, 20_000);
+  pruneTimer = window.setInterval(emitCount, 2 * 60_000);
 
   const handleUnload = () => publishOffline();
   window.addEventListener('pagehide', handleUnload);
