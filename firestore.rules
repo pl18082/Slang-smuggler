@@ -1,0 +1,163 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Project: pgl-party-games-8fe1a
+// Shared Cloud Firestore rules for two anonymous friend-and-family
+// party games: "Slang Smuggler" and "Chandlers".
+//
+// Authentication model:
+//   No Firebase Auth is required by explicit design. Players join
+//   ephemeral rooms using 4-6 char uppercase room codes and random
+//   client-generated player IDs. No PII is stored in these collections.
+//
+// Collection: slangRooms/{roomCode}
+// Document ID: ^[A-Z0-9]{3,8}$
+// Fields:
+//   - state: map (required, max 32 top-level keys) - current game state
+//   - updatedAt: number (required, >= 0) - client epoch ms timestamp
+// Access: get, create, update allowed; list and delete denied.
+//
+// Subcollection: slangRooms/{roomCode}/actions/{actionId}
+// Parent ID: ^[A-Z0-9]{3,8}$
+// Fields:
+//   - senderId: string (required, 1..64 chars) - client player ID
+//   - msg: map (required, 1..16 top-level keys) - action payload
+//   - createdAt: number (required, >= 0) - client epoch ms timestamp
+// Access: read, create, delete allowed; update denied (append-only queue).
+//
+// Collection: slangPresence/{playerId}
+// Document ID: ^[a-zA-Z0-9_-]{4,64}$
+// Fields:
+//   - ts: number (required, >= 0) - heartbeat epoch ms timestamp
+// Access: read, create, update, delete allowed.
+//
+// Collection: chandlersRooms/{roomCode}
+// Document ID: ^[A-Z0-9]{3,8}$
+// Fields: same schema and rules as slangRooms/{roomCode}.
+//
+// Subcollection: chandlersRooms/{roomCode}/actions/{actionId}
+// Parent ID: ^[A-Z0-9]{3,8}$
+// Fields: same schema and rules as slangRooms/{roomCode}/actions/{actionId}.
+//
+// All other paths are denied by default.
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidRoomCode(roomCode) {
+      return roomCode.matches('^[A-Z0-9]{3,8}$');
+    }
+
+    function isValidPlayerId(playerId) {
+      return playerId.matches('^[a-zA-Z0-9_-]{4,64}$');
+    }
+
+    // ===============================================================
+    // Domain Validators (called in both create and update rules)
+    // ===============================================================
+
+    function isValidRoomState(data) {
+      return hasOnlyAllowedFields(['state', 'updatedAt'])
+        && hasRequiredFields(['state', 'updatedAt'])
+        && data.state is map
+        && data.state.size() <= 32
+        && data.updatedAt is number
+        && data.updatedAt >= 0;
+    }
+
+    function isValidAction(data) {
+      return hasOnlyAllowedFields(['senderId', 'msg', 'createdAt'])
+        && hasRequiredFields(['senderId', 'msg', 'createdAt'])
+        && data.senderId is string
+        && data.senderId.size() >= 1
+        && data.senderId.size() <= 64
+        && data.msg is map
+        && data.msg.size() >= 1
+        && data.msg.size() <= 16
+        && data.createdAt is number
+        && data.createdAt >= 0;
+    }
+
+    function isValidPresence(data) {
+      return hasOnlyAllowedFields(['ts'])
+        && hasRequiredFields(['ts'])
+        && data.ts is number
+        && data.ts >= 0;
+    }
+
+    // ===============================================================
+    // Slang Smuggler
+    // ===============================================================
+
+    match /slangRooms/{roomCode} {
+      // Allow direct lookup by room code; block listing/scraping and deletion.
+      allow get: if isValidRoomCode(roomCode);
+      allow list: if false;
+      allow create, update: if isValidRoomCode(roomCode)
+        && isValidRoomState(request.resource.data);
+      allow delete: if false;
+
+      // Append-only player action queue (update denied).
+      match /actions/{actionId} {
+        allow read: if isValidRoomCode(roomCode);
+        allow create: if isValidRoomCode(roomCode)
+          && isValidAction(request.resource.data);
+        allow update: if false;
+        allow delete: if isValidRoomCode(roomCode);
+      }
+    }
+
+    match /slangPresence/{playerId} {
+      allow read: if isValidPlayerId(playerId);
+      allow create, update: if isValidPlayerId(playerId)
+        && isValidPresence(request.resource.data);
+      allow delete: if isValidPlayerId(playerId);
+    }
+
+    // ===============================================================
+    // Chandlers
+    // ===============================================================
+
+    match /chandlersRooms/{roomCode} {
+      // Allow direct lookup by room code; block listing/scraping and deletion.
+      allow get: if isValidRoomCode(roomCode);
+      allow list: if false;
+      allow create, update: if isValidRoomCode(roomCode)
+        && isValidRoomState(request.resource.data);
+      allow delete: if false;
+
+      // Append-only player action queue (update denied).
+      match /actions/{actionId} {
+        allow read: if isValidRoomCode(roomCode);
+        allow create: if isValidRoomCode(roomCode)
+          && isValidAction(request.resource.data);
+        allow update: if false;
+        allow delete: if isValidRoomCode(roomCode);
+      }
+    }
+
+    // ===============================================================
+    // Default Deny
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

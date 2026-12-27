@@ -435,6 +435,7 @@ function startHosting(name: string): void {
     },
   });
 
+  broadcastIfHost();
   playChime();
   render();
 }

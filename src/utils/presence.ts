@@ -1,10 +1,13 @@
-import mqtt, { type MqttClient } from 'mqtt';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  onSnapshot,
+  setDoc,
+} from 'firebase/firestore';
+import { getDb } from './firebase';
 
-const PRESENCE_PREFIX = 'slang-smuggler-v1/presence';
-const BROKERS = [
-  'wss://broker.emqx.io:8084/mqtt',
-  'wss://broker.hivemq.com:8884/mqtt',
-];
+const PRESENCE_COL = 'slangPresence';
 const HEARTBEAT_MS = 45_000;
 const STALE_MS = 120_000;
 
@@ -12,108 +15,69 @@ export function startGlobalPresence(
   playerId: string,
   onCountChange: (count: number) => void,
 ): () => void {
-  const myTopic = `${PRESENCE_PREFIX}/${playerId}`;
-  const wildcardTopic = `${PRESENCE_PREFIX}/+`;
+  const db = getDb();
+  const safeId = playerId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64) || 'anon_player';
+  const myRef = doc(db, PRESENCE_COL, safeId);
+  const colRef = collection(db, PRESENCE_COL);
   const active = new Map<string, number>();
 
-  let client: MqttClient | null = null;
   let closed = false;
   let heartbeatTimer: number | null = null;
   let pruneTimer: number | null = null;
-  let fallbackTimer: number | null = null;
 
   function emitCount(): void {
     const now = Date.now();
     for (const [id, ts] of active.entries()) {
       if (now - ts > STALE_MS) active.delete(id);
     }
-    // Always count at least self once started
     onCountChange(Math.max(1, active.size));
   }
 
   function publishAlive(): void {
-    if (!client?.connected || closed) return;
+    if (closed) return;
     const now = Date.now();
-    active.set(playerId, now);
-    client.publish(myTopic, JSON.stringify({ ts: now }), { retain: true });
+    active.set(safeId, now);
+    void setDoc(myRef, { ts: now }).catch(() => {});
     emitCount();
   }
 
   function publishOffline(): void {
-    if (!client?.connected) return;
-    client.publish(myTopic, '', { retain: true });
+    void deleteDoc(myRef).catch(() => {});
   }
 
-  function connectBroker(idx: number): void {
-    if (closed) return;
-    const url = BROKERS[idx % BROKERS.length];
-    const c = mqtt.connect(url, {
-      reconnectPeriod: 3000,
-      connectTimeout: 5000,
-      clean: true,
-      will: {
-        topic: myTopic,
-        payload: '',
-        qos: 0,
-        retain: true,
-      },
-    });
-    client = c;
-
-    if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
-    fallbackTimer = window.setTimeout(() => {
-      if (!closed && !c.connected) {
-        c.end(true);
-        connectBroker((idx + 1) % BROKERS.length);
-      }
-    }, 5000);
-
-    c.on('connect', () => {
+  // Real-time listener strictly required for live global online count
+  const unsub = onSnapshot(
+    colRef,
+    (snapshot) => {
       if (closed) return;
-      if (fallbackTimer !== null) {
-        window.clearTimeout(fallbackTimer);
-        fallbackTimer = null;
-      }
-      c.subscribe(wildcardTopic);
-      publishAlive();
-    });
-
-    c.on('message', (topic, payload) => {
-      if (closed || !topic.startsWith(`${PRESENCE_PREFIX}/`)) return;
-      const id = topic.slice(PRESENCE_PREFIX.length + 1);
-      if (!id) return;
-
-      const raw = payload.toString().trim();
-      if (!raw) {
-        active.delete(id);
-        emitCount();
-        return;
-      }
-
-      try {
-        const data = JSON.parse(raw) as { ts?: number };
-        const ts = typeof data.ts === 'number' ? data.ts : Date.now();
-        if (Date.now() - ts <= STALE_MS) {
+      const now = Date.now();
+      for (const change of snapshot.docChanges()) {
+        const id = change.doc.id;
+        if (change.type === 'removed') {
+          active.delete(id);
+          continue;
+        }
+        const data = change.doc.data() as { ts?: number };
+        const ts = typeof data.ts === 'number' ? data.ts : now;
+        if (now - ts <= STALE_MS) {
           active.set(id, ts);
         } else {
           active.delete(id);
-          // Clean up stale retained entry
-          c.publish(topic, '', { retain: true });
+          void deleteDoc(change.doc.ref).catch(() => {});
         }
-        emitCount();
-      } catch {
-        // Ignore malformed presence payload
       }
-    });
-  }
+      emitCount();
+    },
+    () => {
+      // Silently keep last known count on transient network hiccups
+    },
+  );
 
-  connectBroker(0);
+  publishAlive();
   heartbeatTimer = window.setInterval(publishAlive, HEARTBEAT_MS);
   pruneTimer = window.setInterval(emitCount, 20_000);
 
-  const handleUnload = () => {
-    publishOffline();
-  };
+  const handleUnload = () => publishOffline();
   window.addEventListener('pagehide', handleUnload);
   window.addEventListener('beforeunload', handleUnload);
 
@@ -123,9 +87,7 @@ export function startGlobalPresence(
     window.removeEventListener('beforeunload', handleUnload);
     if (heartbeatTimer !== null) window.clearInterval(heartbeatTimer);
     if (pruneTimer !== null) window.clearInterval(pruneTimer);
-    if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
+    unsub();
     publishOffline();
-    client?.end(true);
-    client = null;
   };
 }
